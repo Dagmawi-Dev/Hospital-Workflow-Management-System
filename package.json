@@ -1,0 +1,7 @@
+{
+  "name": "group14-hwms",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "scripts": { "test": "node --test", "start": "node server/start.cjs" },
+  "dependencies": { "express": "^5.2.1", "mongodb": "^6.21.0" }
+}
