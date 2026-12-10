@@ -21,9 +21,9 @@ Access to these resources requires authorized accounts. Do not include credentia
 
 - Repository and write access established; main contains the README and this handover. Application code and tests have not yet been implemented in this repository.
 - Vercel project created and account access confirmed. Initial deployment was not a working application.
-- Atlas free cluster created; MONGODB_URI saved privately in the Vercel production environment, as reported during setup. Connectivity is not yet tested.
+- Atlas free cluster created. The presence and production scope of MONGODB_URI were verified without reading its value. Connectivity is not yet tested.
 - Temporary database IP access is due to expire December 17, 2026. Review whether it is still needed; do not leave broad access enabled indefinitely. Confirm the database user has only necessary permissions (readWrite on hwms).
-- Figma account connection verified on the Starter plan; editable design file created. Actual design editing and prototype verification remain outstanding.
+- Figma account connection verified on the Starter plan; editable design file created. The Sprint 1 file contains editable frames with verified prototype links.
 - Two collaborator invitations reportedly sent; acceptance not verified. Invite remaining members and track genuine contributions.
 - Proposal, SRS and Agile documentation prepared separately. Obtain the approved versions and genuine research evidence from the group before marking acceptance criteria complete.
 
@@ -60,3 +60,10 @@ Organize client, server, tests and docs. Keep commit messages short and specific
 ## Resuming work
 
 Read this file, the current README, approved project documents, git status and recent commits before making changes. Verify external account access and environment configuration without exposing secrets. Use the existing Group 14 resources only. Update this handover after each substantive milestone with changed files, actual test results, blockers and the next task. Keep Sprint 2 work outside this increment.
+
+## Coordination milestone · December 10, 2026
+
+- Cross-checked US-01–US-05 against the Class D SRS and Agile plan. See [Sprint 1 acceptance and demo checks](sprint-1.md). Confirm the open registration-field and staff-permission decisions with the Product Owner.
+- Added 13 editable Figma frames for sign-in, signup, reception, patient search, registration, profile, administration, auditing and feedback, including a mobile sign-in frame. Verified all 28 prototype destinations and both flow starts through the design file. Full mobile flows and interactive browser rehearsal remain pending.
+- Confirmed Vercel project access and two production deployments sourced from this GitHub repository. The latest observed deployment built handover commit fd45795. No application deployment or Atlas runtime test was performed.
+- Added [setup notes](setup.md). The next implementation milestone is a reviewed pull request covering authentication, patient records and audit persistence with actual test results. Keep implementation on a separate branch to avoid conflicts with coordination changes.
