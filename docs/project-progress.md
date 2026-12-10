@@ -25,7 +25,7 @@ Access to these resources requires authorized accounts. Do not include credentia
 - Temporary database IP access is due to expire December 17, 2026. Review whether it is still needed; do not leave broad access enabled indefinitely. Confirm the database user has only necessary permissions (readWrite on hwms).
 - Figma account connection verified on the Starter plan; editable design file created. The Sprint 1 file contains editable frames with verified prototype links.
 - Two collaborator invitations reportedly sent; acceptance not verified. Invite remaining members and track genuine contributions.
-- Proposal, SRS and Agile documentation prepared separately. Obtain the approved versions and genuine research evidence from the group before marking acceptance criteria complete.
+- Proposal, SRS and Agile documentation prepared separately. The approved SRS and Agile plan were checked. Confirm actual test and review evidence before marking acceptance criteria complete.
 
 ## Sprint 1 work
 
@@ -49,7 +49,7 @@ Organize client, server, tests and docs. Keep commit messages short and specific
 
 ## Next steps
 
-1. Obtain approved requirements and verify access to the existing Figma file. Complete the Sprint 1 designs.
+1. Use the finalized decisions and editable Figma screens as the implementation baseline.
 2. Implement backend data models, authentication, permissions, registration, search/update and audit events.
 3. Build frontend, integrate APIs, and seed fictional demo records.
 4. Run unit, integration, authorization and responsive UI tests; record actual outcomes and unresolved defects.
@@ -63,7 +63,15 @@ Read this file, the current README, approved project documents, git status and r
 
 ## Coordination milestone · December 10, 2026
 
-- Cross-checked US-01–US-05 against the Class D SRS and Agile plan. See [Sprint 1 acceptance and demo checks](sprint-1.md). Confirm the open registration-field and staff-permission decisions with the Product Owner.
+- Cross-checked US-01–US-05 against the Class D SRS and Agile plan. See [Sprint 1 acceptance and demo checks](sprint-1.md). See the finalized A-01 and A-04 implementation decisions in the same document.
 - Added 13 editable Figma frames for sign-in, signup, reception, patient search, registration, profile, administration, auditing and feedback, including a mobile sign-in frame. Verified all 28 prototype destinations and both flow starts through the design file. Full mobile flows and interactive browser rehearsal remain pending.
 - Confirmed Vercel project access and two production deployments sourced from this GitHub repository. The latest observed deployment built handover commit fd45795. No application deployment or Atlas runtime test was performed.
 - Added [setup notes](setup.md). The next implementation milestone is a reviewed pull request covering authentication, patient records and audit persistence with actual test results. Keep implementation on a separate branch to avoid conflicts with coordination changes.
+
+## Finalized decisions and implementation handoff · December 10, 2026
+
+- Registration requires full name, phone number and date of birth. The server generates the patient ID and timestamps. Self-signup adds individual email/password credentials and links only the newly created profile. Reception creates profiles without accounts. There is no public claim or automatic link to an existing record.
+- Patients view their own linked profiles. Reception registers, searches and updates permitted basic fields. Hospital administrators read audit events. Other staff receive no Sprint 1 patient-record or audit permissions.
+- Use the existing Vercel project with a same-origin client and API. Production uses Atlas `hwms`; preview requires scoped credentials and `hwms_preview`. Application deployment, runtime DB connectivity and deployment acceptance remain pending.
+- Updated the editable registration and signup screens, patient and administrator views, and search result fields. Verified prototype destination references. Browser rehearsal and full mobile flows remain pending.
+- Local development setup and AGENTS.md were reported complete. Start implementation on a separate branch from current main and use [the Sprint 1 decision record and acceptance checklist](sprint-1.md) from draft PR #1. Follow the local AGENTS.md. Submit actual tests and deployment results in the implementation PR.
