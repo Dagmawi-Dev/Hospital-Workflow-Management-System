@@ -49,7 +49,7 @@ Organize client, server, tests and docs. Keep commit messages short and specific
 
 ## Next steps
 
-1. Use the finalized decisions and editable Figma screens as the implementation baseline.
+1. Use the finalized decisions and editable desktop and mobile Figma screens as the implementation baseline.
 2. Implement backend data models, authentication, permissions, registration, search/update and audit events.
 3. Build frontend, integrate APIs, and seed fictional demo records.
 4. Run unit, integration, authorization and responsive UI tests; record actual outcomes and unresolved defects.
@@ -73,5 +73,11 @@ Read this file, the current README, approved project documents, git status and r
 - Registration requires full name, phone number and date of birth. The server generates the patient ID and timestamps. Self-signup adds individual email/password credentials and links only the newly created profile. Reception creates profiles without accounts. There is no public claim or automatic link to an existing record.
 - Patients view their own linked profiles. Reception registers, searches and updates permitted basic fields. Hospital administrators read audit events. Other staff receive no Sprint 1 patient-record or audit permissions.
 - Use the existing Vercel project with a same-origin client and API. Production uses Atlas `hwms`; preview requires scoped credentials and `hwms_preview`. Application deployment, runtime DB connectivity and deployment acceptance remain pending.
-- Updated the editable registration and signup screens, patient and administrator views, and search result fields. Verified prototype destination references. Browser rehearsal and full mobile flows remain pending.
+- Updated the editable registration and signup screens, patient and administrator views, and search result fields. Verified prototype destination references. Browser rehearsal remains pending.
 - Local development setup and AGENTS.md were reported complete. Start implementation on a separate branch from current main and use [the Sprint 1 decision record and acceptance checklist](sprint-1.md) from draft PR #1. Follow the local AGENTS.md. Submit actual tests and deployment results in the implementation PR.
+
+## Design and acceptance checkpoint
+
+- Added editable mobile flows through patient signup, reception registration and search, profile editing, and administrator audit history. Added reusable buttons, form fields and a patient result row, plus desktop editing, invalid input, empty results and save/sign-in failure states. All 60 prototype destinations resolved in the design file. Browser rehearsal is pending.
+- Repository verification found main and the coordination branch, with no application implementation branch or shared AGENTS.md visible. Keep application work on its own branch. The local development environment and AGENTS.md have been reported ready.
+- Vercel has built coordination previews from documentation commits. Application deployment, Atlas access verification and end-to-end acceptance remain pending until the implementation PR is available. See [review, evidence checklist and three-minute demo](sprint-1-review.md).
