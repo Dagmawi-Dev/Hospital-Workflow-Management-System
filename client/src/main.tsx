@@ -255,6 +255,13 @@ function App() {
             <button onClick={() => show('home')}>Sign in</button>
             <button className="secondary" onClick={() => show('signup')}>Create patient account</button>
           </div>
+          <div className="hero-pulse" aria-hidden="true">
+            <svg viewBox="0 0 400 54" focusable="false">
+              <path className="pulse-guide" d="M0 28H400" />
+              <path className="pulse-track" pathLength="100"
+                d="M0 28H40L54 13 67 39 82 28H121L134 28 150 7 165 49 181 28H230L244 18 255 33 270 28H314L328 9 342 45 356 28H400" />
+            </svg>
+          </div>
         </div>
         <div className="hero-visual" aria-label="Example of the reception workspace using fictional data">
           <div className="hero-window">
