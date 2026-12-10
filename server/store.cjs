@@ -16,6 +16,9 @@ function createStore(client, db) {
   const transact = callback => client.withSession(session => session.withTransaction(() => callback(session)));
 
   return {
+    ping() {
+      return db.command({ ping: 1 });
+    },
     async init() {
       await Promise.all([
         accounts.createIndex({ email: 1 }, { unique: true }),
