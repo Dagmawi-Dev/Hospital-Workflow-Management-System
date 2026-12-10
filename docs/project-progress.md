@@ -85,3 +85,10 @@ Read this file, the current README, approved project documents, git status and r
 ## Backend implementation started
 
 [Draft PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) contains the Express routes, MongoDB store and first tests on `sprint-1/foundation`. Use that branch as the shared backend baseline. The local suite passed two tests covering field validation and HTTP session, role and audit-failure behavior with a substitute store. MongoDB transactions, frontend integration, browser checks and Vercel application acceptance remain pending.
+
+## React integration and preview checkpoint
+
+- [Draft PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) now contains the React workflows, Express API, MongoDB store, fictional staff provisioning and Vercel build configuration.
+- Node.js 22 build and two API/validation tests passed. A 390 px local Chromium run exercised invalid and valid sign-in, empty search, registration, lookup, editing and logout against the Express API with a substitute store. A disposable local MongoDB replica set could not start in the execution environment. Live persistence and transaction rollback remain unverified.
+- The [application preview](https://group14-hwms-c2adpcbxx-kokeb-academy.vercel.app) at commit `f325e50` reported READY and served the app shell with HTTP 200. Its readiness endpoint returned HTTP 503. The only configured MONGODB_URI has Production scope. To verify hosted workflows, configure a dedicated Preview connection scoped to `hwms_preview`, redeploy, check readiness and provision fictional accounts. Production deployment remains pending.
+- The existing Figma file now includes navigable invalid sign-in, validation, empty search and save failure examples. Verified 64 prototype destinations and both flow starts. Figma browser rehearsal remains pending.
