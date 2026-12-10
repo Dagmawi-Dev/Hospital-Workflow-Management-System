@@ -1,0 +1,62 @@
+# Project progress and handover
+
+Last updated: December 10, 2026
+
+## Project
+
+Group 14 — Hospital Workflow Management System (CoSc3311, Addis Ababa University).
+
+The product addresses outpatient coordination and unnecessary waiting. This increment establishes the registration and access foundation. Work is limited to Sprint 1; appointment scheduling, laboratory workflows, payments, chatbots and advanced analytics are deferred.
+
+## Project locations
+
+- Repository: https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System
+- Deployment project: https://vercel.com/kokeb-academy/group14-hwms
+- Editable designs: https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/
+- Database: separate MongoDB Atlas project, Group14-HWMS; use the hwms database.
+
+Access to these resources requires authorized accounts. Do not include credentials, private research responses, student IDs, or actual patient information in this public repository.
+
+## Current status
+
+- Repository and write access established; main contains the README and this handover. Application code and tests have not yet been implemented in this repository.
+- Vercel project created and account access confirmed. Initial deployment was not a working application.
+- Atlas free cluster created; MONGODB_URI saved privately in the Vercel production environment, as reported during setup. Connectivity is not yet tested.
+- Temporary database IP access is due to expire December 17, 2026. Review whether it is still needed; do not leave broad access enabled indefinitely. Confirm the database user has only necessary permissions (readWrite on hwms).
+- Figma account connection verified on the Starter plan; editable design file created. Actual design editing and prototype verification remain outstanding.
+- Two collaborator invitations reportedly sent; acceptance not verified. Invite remaining members and track genuine contributions.
+- Proposal, SRS and Agile documentation prepared separately. Obtain the approved versions and genuine research evidence from the group before marking acceptance criteria complete.
+
+## Sprint 1 work
+
+| Story | Deliverable | Status |
+| --- | --- | --- |
+| US-01 | Secure sign-in and sign-out | Pending |
+| US-02 | Role and record-level authorization | Pending |
+| US-03 | Patient registration with unique ID, including reception-assisted registration | Pending |
+| US-04 | Authorized patient search, view and profile updates | Pending |
+| US-05 | Audit events for permitted and denied protected changes | Pending |
+
+Check story names, requirements and acceptance criteria against the approved SRS and Agile documents before implementation. Do not report successful protected changes if the required audit record fails to persist.
+
+## Design and architecture
+
+React with TypeScript; Node.js 22 and Express; MongoDB. Keep patient profiles separate from login accounts so reception can register people without email access. Enforce permissions server-side, validate input, hash passwords, and provide revocable sessions. Use only fictional demonstration records.
+
+Create editable Figma screens for login, patient signup, reception workspace, registration, searchable patient directory, patient profile, administrator workspace, audit log and access-denied state. Use consistent components, readable typography, responsive layouts, and a restrained clinical visual style. Connect the primary flows in the prototype, then implement the UI to match. Use independently created designs and code.
+
+Organize client, server, tests and docs. Keep commit messages short and specific to actual changes. Track issues, branches, reviews and genuine group contributions without fabricating history or results.
+
+## Next steps
+
+1. Obtain approved requirements and verify access to the existing Figma file. Complete the Sprint 1 designs.
+2. Implement backend data models, authentication, permissions, registration, search/update and audit events.
+3. Build frontend, integrate APIs, and seed fictional demo records.
+4. Run unit, integration, authorization and responsive UI tests; record actual outcomes and unresolved defects.
+5. Configure Vercel for the frontend and API; use existing private environment configuration. Test database connectivity, deployed workflows and access restrictions before marking the demo ready.
+6. Update README, setup instructions, sprint backlog, actual task status, review and retrospective. Confirm collaborator acceptance and contributions.
+7. Rehearse the live demo: requirements/progress (40 seconds), sign-in and permissions (20 seconds), registration (40 seconds), search/update (30 seconds), audit/access checks (20 seconds), tests and next sprint (30 seconds).
+
+## Resuming work
+
+Read this file, the current README, approved project documents, git status and recent commits before making changes. Verify external account access and environment configuration without exposing secrets. Use the existing Group 14 resources only. Update this handover after each substantive milestone with changed files, actual test results, blockers and the next task. Keep Sprint 2 work outside this increment.
