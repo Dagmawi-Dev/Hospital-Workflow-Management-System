@@ -42,6 +42,11 @@ function createApp(store, { secure = true } = {}) {
     return actor;
   }
 
+  app.get('/api/health', async (req, res) => {
+    await store.ping();
+    res.json({ status: 'ok' });
+  });
+
   app.post('/api/session', async (req, res) => {
     let details;
     try {
