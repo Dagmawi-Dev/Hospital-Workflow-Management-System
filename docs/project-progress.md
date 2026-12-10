@@ -96,3 +96,9 @@ Read this file, the current README, approved project documents, git status and r
 ## TenaHub interface refresh
 
 The application preview uses [tenahub-app.vercel.app](https://tenahub-app.vercel.app/). The account screens use a light-blue navigation bar and centered forms. Signed-in workflows use role-specific navigation and responsive tables. The browser tab uses the TenaHub favicon. Node.js 22 build, both existing tests and desktop and mobile reception browser checks passed with a substitute store. Hosted workflow acceptance still requires the Preview-scoped database connection.
+
+## Sprint 1 closeout checkpoint
+
+1. Preview database: checked the current deployment at https://tenahub-app.vercel.app. The readiness endpoint returned HTTP 503 and Vercel lists MONGODB_URI for Production only. The Atlas management session requires sign-in before a scoped Preview connection can be provisioned.
+2. Acceptance: the client build, two automated tests and desktop and mobile Chromium reception checks passed locally with a substitute store. Live registration, authorization, audit, persistence and rollback checks still require the Preview database.
+3. Closeout: coordination PR #1 and implementation PR #2 remain open. The demo run sheet and acceptance checklist are in [Sprint 1 review](sprint-1-review.md). Complete live acceptance before merging implementation and showing it as done.
