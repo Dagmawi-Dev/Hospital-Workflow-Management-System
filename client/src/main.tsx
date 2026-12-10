@@ -7,7 +7,7 @@ type Role = 'patient' | 'reception' | 'admin' | string;
 type PatientSummary = { patientId: string; fullName: string };
 type Patient = PatientSummary & { phone: string; birthDate: string };
 type Audit = { actor: string | null; action: string; target: string | null; timestamp: string; outcome: string };
-type View = 'home' | 'signup' | 'register' | 'profile' | 'edit';
+type View = 'landing' | 'home' | 'signup' | 'register' | 'profile' | 'edit';
 
 class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -53,7 +53,11 @@ function Table({ headings, children }: { headings: string[]; children: ReactNode
 
 function App() {
   const [role, setRole] = useState<Role | null>(null);
-  const [view, setView] = useState<View>('home');
+  const [view, setView] = useState<View>(() => {
+    if (location.hash === '#signin') return 'home';
+    if (location.hash === '#signup') return 'signup';
+    return 'landing';
+  });
   const [patient, setPatient] = useState<Patient | null>(null);
   const [matches, setMatches] = useState<PatientSummary[] | null>(null);
   const [events, setEvents] = useState<Audit[] | null>(null);
@@ -96,8 +100,9 @@ function App() {
       try {
         const session = await api<{ role: Role }>('/session');
         setRole(session.role);
+        setView('home');
       } catch (cause) {
-        if (!(cause instanceof ApiError && cause.status === 401)) throw cause;
+        if (view !== 'landing' && !(cause instanceof ApiError && cause.status === 401)) throw cause;
       }
     });
   }, []);
@@ -156,6 +161,7 @@ function App() {
         const session = await api<{ role: Role }>('/session', 'POST', fields);
         clearRecords();
         setRole(session.role);
+        setView('home');
       })}>
         <Field name="email" label="Email address" type="email" maxLength={254} autoComplete="username" />
         <Field name="password" label="Password" type="password" maxLength={128} autoComplete="current-password" />
@@ -234,13 +240,36 @@ function App() {
       </nav>
       <button className="secondary sign-out" onClick={signOut} disabled={busy}>Sign out</button>
     </aside> : <header className="site-header"><nav aria-label="Account navigation">
-      {brand}
+      <a className="brand-home" href="/" onClick={event => { event.preventDefault(); show('landing'); }}>{brand}</a>
       <div className="account-links">
         <button className={view === 'home' ? 'selected' : ''} onClick={() => show('home')} disabled={busy}>Login</button>
         <button className={view === 'signup' ? 'selected' : ''} onClick={() => show('signup')} disabled={busy}>Register</button>
       </div>
     </nav></header>}
-    <main className={role ? 'workspace-main' : 'account-main'}>
+    {!role && view === 'landing' ? <main className="landing-main">
+      <section className="landing-hero" aria-labelledby="landing-title">
+        <div className="hero-copy">
+          <h1 id="landing-title">Manage patient records in one place.</h1>
+          <p>Register with TenaHub to view your patient profile, or sign in as staff to help patients at reception.</p>
+          <div className="actions">
+            <button onClick={() => show('home')}>Sign in</button>
+            <button className="secondary" onClick={() => show('signup')}>Create patient account</button>
+          </div>
+        </div>
+        <div className="hero-visual" aria-label="Example of the reception workspace using fictional data">
+          <div className="hero-window">
+            <div className="hero-window-bar"><img src="/favicon.svg" alt="" width="27" height="27" /><strong>Reception workspace</strong></div>
+            <div className="hero-window-body">
+              <strong>Patient directory</strong>
+              <div className="hero-search">Search by patient ID or name</div>
+              <div className="hero-record"><span className="hero-initials" aria-hidden="true">SD</span>
+                <span><strong>Samira Demo</strong><small>Patient ID · P-1001</small></span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <footer>Academic prototype · Fictional records only</footer>
+    </main> : <main className={role ? 'workspace-main' : 'account-main'}>
       <h1>{title}</h1>
       <section className="content-panel" aria-label={title}>
         {error && <p className="error" role="alert">{error}</p>}
@@ -248,7 +277,7 @@ function App() {
         {content}
       </section>
       <footer>Academic prototype · Fictional records only</footer>
-    </main>
+    </main>}
   </div>;
 }
 
