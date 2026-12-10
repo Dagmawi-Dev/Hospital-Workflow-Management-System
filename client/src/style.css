@@ -1,0 +1,30 @@
+:root { font-family: Inter, system-ui, sans-serif; color: #173237; background: #f1f6f5; line-height: 1.55; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #103f40; color: white; padding: 16px max(24px, calc((100% - 980px) / 2)); }
+header div { display: flex; flex-wrap: wrap; column-gap: 14px; align-items: baseline; }
+header span, footer { font-size: .875rem; }
+main { max-width: 1028px; margin: 40px auto; padding: 0 24px; }
+h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; }
+section { background: white; border: 1px solid #d9e6e3; border-radius: 16px; padding: clamp(16px, 4vw, 32px); }
+section > p:first-child { margin-top: 0; }
+form { display: grid; gap: 16px; max-width: 620px; }
+label { font-weight: 600; display: grid; gap: 5px; }
+input, button { min-height: 44px; border-radius: 8px; font: inherit; padding: 7px 13px; }
+input { min-width: 0; width: 100%; border: 1px solid #92aeab; background: #f4f8f7; color: inherit; }
+button { color: white; background: #14665f; border: 1px solid transparent; font-weight: 600; cursor: pointer; }
+button.secondary { color: #173e3c; background: #e6f1ef; }
+button:disabled { cursor: wait; opacity: .65; }
+:focus-visible { outline: 3px solid #278480; outline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 7px; }
+.table-wrap { overflow-x: auto; margin-top: 20px; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 10px; border-bottom: 1px solid #d9e6e3; overflow-wrap: anywhere; }
+th { background: #f4f8f7; }
+dt { font-weight: 700; }
+dd { margin: 2px 0 14px; overflow-wrap: anywhere; }
+.error, .notice { border-radius: 8px; padding: 10px; }
+.error { background: #ffebe7; color: #812c21; }
+.notice { background: #e6f1ef; color: #173e3c; }
+footer { margin-top: 20px; color: #426264; }
+@media (max-width: 560px) { main { margin: 24px auto; padding: 0 16px; } .actions button { flex: 1 1 100%; } table { min-width: 430px; } }
