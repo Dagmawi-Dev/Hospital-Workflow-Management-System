@@ -81,3 +81,7 @@ Read this file, the current README, approved project documents, git status and r
 - Added editable mobile flows through patient signup, reception registration and search, profile editing, and administrator audit history. Added reusable buttons, form fields and a patient result row, plus desktop editing, invalid input, empty results and save/sign-in failure states. All 60 prototype destinations resolved in the design file. Browser rehearsal is pending.
 - Repository verification found main and the coordination branch, with no application implementation branch or shared AGENTS.md visible. Keep application work on its own branch. The local development environment and AGENTS.md have been reported ready.
 - Vercel has built coordination previews from documentation commits. Application deployment, Atlas access verification and end-to-end acceptance remain pending until the implementation PR is available. See [review, evidence checklist and three-minute demo](sprint-1-review.md).
+
+## Backend implementation started
+
+[Draft PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) contains the Express routes, MongoDB store and first tests on `sprint-1/foundation`. Use that branch as the shared backend baseline. The local suite passed two tests covering field validation and HTTP session, role and audit-failure behavior with a substitute store. MongoDB transactions, frontend integration, browser checks and Vercel application acceptance remain pending.
