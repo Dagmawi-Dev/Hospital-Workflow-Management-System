@@ -1,7 +1,26 @@
 {
   "name": "group14-hwms",
   "private": true,
-  "engines": { "node": "22.x" },
-  "scripts": { "test": "node --test", "start": "node server/start.cjs" },
-  "dependencies": { "express": "^5.2.1", "mongodb": "^6.21.0" }
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node server/start.cjs",
+    "dev": "vite --config client/vite.config.mjs",
+    "build": "tsc -p client/tsconfig.json && vite build --config client/vite.config.mjs",
+    "seed:demo": "node server/seed-demo.cjs"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "mongodb": "^6.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.8"
+  }
 }
