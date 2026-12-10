@@ -6,13 +6,13 @@ The Class D SRS and Agile plan limit this increment to US-01–US-05. Registrati
 
 | Evidence to attach | Status at checkpoint |
 | --- | --- |
-| Implementation PR with source, automated results and genuine contributions | No implementation branch visible in the shared repository |
-| US-01 valid and invalid sign-in, logout and invalidated session | Pending application |
-| US-02 role checks and denial of unrelated patient record access | Pending application |
-| US-03 both registration paths, generated IDs, invalid and duplicate cases, persistence | Pending application |
-| US-04 authorized search, retrieval and permitted field edits | Pending application |
-| US-05 permitted and denied audit events, restricted history, rollback on audit write failure | Pending application |
-| Responsive browser run, Vercel commit/build, Atlas connectivity and deployed workflow smoke test | Pending application. Coordination previews verify branch wiring only |
+| Implementation PR with source, automated results and genuine contributions | [Draft PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) contains the implementation. Review and merge are pending. |
+| US-01 valid and invalid sign-in, logout and invalidated session | Local HTTP test passed with a substitute store. Hosted check pending. |
+| US-02 role checks and denial of unrelated patient record access | Local role denial test passed. Verify the full role and record matrix on the hosted app. |
+| US-03 both registration paths, generated IDs, invalid and duplicate cases, persistence | Reception registration passed locally with a substitute store. Verify both routes and duplicate handling on Atlas. |
+| US-04 authorized search, retrieval and permitted field edits | Local reception workflow passed at mobile and desktop sizes. Verify hosted persistence. |
+| US-05 permitted and denied audit events, restricted history, rollback on audit write failure | Local HTTP failure and denial checks passed. Verify live audit history and real MongoDB transaction rollback. |
+| Responsive browser run, Vercel commit/build, Atlas connectivity and deployed workflow smoke test | Client build and local responsive smoke passed. [TenaHub](https://tenahub-app.vercel.app/) serves the public UI. Configure a Preview-scoped Atlas connection and verify the API before the live demo. |
 | Research findings and genuine group contributions | Add a group-approved summary and links to reviewed PRs. Keep source responses private |
 
 Record the implementation commit, test command or manual steps, environment, observed outcome and unresolved defects for each check.
