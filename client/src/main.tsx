@@ -217,7 +217,7 @@ function App() {
     content = <p>Your account has no Sprint 1 patient or audit permissions.</p>;
   }
 
-  return <><header><div><strong>Hospital Workflow</strong><span>Group 14</span></div>
+  return <><header><div><strong>TenaHub</strong></div>
     {role && <button className="secondary" onClick={signOut} disabled={busy}>Sign out</button>}</header>
     <main><h1>{title}</h1><section aria-label={title}>
       {error && <p className="error" role="alert">{error}</p>}
