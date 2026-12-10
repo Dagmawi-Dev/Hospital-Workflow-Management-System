@@ -217,13 +217,39 @@ function App() {
     content = <p>Your account has no Sprint 1 patient or audit permissions.</p>;
   }
 
-  return <><header><div><strong>TenaHub</strong></div>
-    {role && <button className="secondary" onClick={signOut} disabled={busy}>Sign out</button>}</header>
-    <main><h1>{title}</h1><section aria-label={title}>
-      {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="notice" role="status">{notice}</p>}
-      {content}
-    </section><footer>Academic prototype · Fictional records only</footer></main></>;
+  const brand = <span className="brand"><img src="/favicon.svg" alt="" width="36" height="36" />
+    <strong>Tena<span>Hub</span></strong></span>;
+  const workspace = role === 'reception' ? 'Reception' : role === 'admin' ? 'Administration' : role === 'patient' ? 'Patient portal' : 'Workspace';
+
+  return <div className={role ? 'workspace-layout' : 'public-layout'}>
+    {role ? <aside className="workspace-sidebar">
+      <div className="sidebar-brand">{brand}<span className="workspace-name">{workspace}</span></div>
+      <nav className="sidebar-nav" aria-label="Workspace navigation">
+        {role === 'reception' && <>
+          <button className="nav-item" aria-current={view !== 'register' ? 'page' : undefined} disabled={busy} onClick={() => show('home')}>Patient directory</button>
+          <button className="nav-item" aria-current={view === 'register' ? 'page' : undefined} disabled={busy} onClick={() => show('register')}>New registration</button>
+        </>}
+        {role === 'patient' && <span className="nav-item" aria-current="page">My profile</span>}
+        {role === 'admin' && <span className="nav-item" aria-current="page">Audit history</span>}
+      </nav>
+      <button className="secondary sign-out" onClick={signOut} disabled={busy}>Sign out</button>
+    </aside> : <header className="site-header"><nav aria-label="Account navigation">
+      {brand}
+      <div className="account-links">
+        <button className={view === 'home' ? 'selected' : ''} onClick={() => show('home')} disabled={busy}>Login</button>
+        <button className={view === 'signup' ? 'selected' : ''} onClick={() => show('signup')} disabled={busy}>Register</button>
+      </div>
+    </nav></header>}
+    <main className={role ? 'workspace-main' : 'account-main'}>
+      <h1>{title}</h1>
+      <section className="content-panel" aria-label={title}>
+        {error && <p className="error" role="alert">{error}</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {content}
+      </section>
+      <footer>Academic prototype · Fictional records only</footer>
+    </main>
+  </div>;
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
