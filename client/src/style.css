@@ -153,3 +153,42 @@ footer { margin-top: 18px; color: var(--muted); font-size: .8rem; }
 @media (max-width: 700px) {
   .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 38px; }
 }
+
+.hero-pulse {
+  width: min(100%, 390px);
+  height: 46px;
+  margin-top: 28px;
+  padding: 4px 12px;
+  border: 1px solid #cfdef3;
+  border-radius: 24px;
+  background: #e0ecfa;
+}
+.hero-pulse svg { display: block; width: 100%; height: 100%; }
+.pulse-guide { stroke: #b5c9e9; stroke-width: 1; }
+.pulse-track { fill: none; stroke: var(--blue); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy h1 { animation: hero-heading 650ms ease-out both; }
+  .hero-copy > p, .hero-copy > .actions { animation: hero-description 760ms ease-out both; }
+  .hero-visual { animation: hero-arrive 4.8s cubic-bezier(.22, .65, .35, 1) both; }
+  .pulse-track { stroke-dasharray: 100; animation: hero-pulse-draw 2.4s ease-in-out 2; }
+}
+
+@keyframes hero-heading {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes hero-description {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes hero-arrive {
+  0% { opacity: 0; transform: translate(18px, 0); }
+  20% { opacity: 1; transform: translate(0, 0); }
+  60% { transform: translate(0, -8px); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+@keyframes hero-pulse-draw {
+  0% { stroke-dashoffset: 100; opacity: .65; }
+  62%, 100% { stroke-dashoffset: 0; opacity: 1; }
+}
