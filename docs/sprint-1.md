@@ -36,7 +36,7 @@ Use server-side session identity and role/record checks on every protected route
 
 Use the existing `kokeb-academy/group14-hwms` project, Node.js 22, a React/TypeScript client and same-origin Express API under `/api`. Keep `main` as production and verify a branch preview first. Set the build and output paths after the implementation establishes the actual repository layout. Use HTTPS and server-side revocable sessions with Secure, HttpOnly, SameSite cookies in deployed environments. Keep secrets server-side and out of git.
  
-The production `MONGODB_URI` is already configured for the Atlas Group14-HWMS project. Use the `hwms` database in production and a separate `hwms_preview` database with scoped preview credentials for preview. Verify actual privileges and Atlas network connectivity before deploying the demo. If preview credentials are unavailable, run integration locally and keep hosted preview acceptance pending. Use synthetic seed records only. Run a sanitized readiness check, exercise the five story flows on the preview, and record the commit, deployment URL, results and any pending checks before production.
+The production `MONGODB_URI` is already configured for the Atlas Group14-HWMS project. Use the `hwms` database in production and a separate `hwms_preview` database with scoped preview credentials for preview. Verify actual privileges and Atlas network connectivity before deployment. If preview credentials are unavailable, run integration locally and keep hosted preview acceptance pending. Use synthetic seed records only. Run a sanitized readiness check, exercise the five story flows on the preview, and record the commit, deployment URL, results and any pending checks before production.
 
 
 ## Implementation handoff
@@ -45,19 +45,8 @@ The production `MONGODB_URI` is already configured for the Atlas Group14-HWMS pr
 2. Implement the data constraints, sessions and authorization first. Then connect reception registration, patient signup, lookup, profile updates and audit history to the editable Figma flows.
 3. Test both registration paths, duplicate and retry behavior, cross-patient access, forbidden writes, session revocation and audit-write rollback. Record responsive checks and deployed smoke results in the implementation PR.
 
-Use a separate implementation branch from current main and open a pull request with actual changes and test evidence. Keep patient profiles separate from sign-in accounts. Use revocable server-side sessions and enforce permissions and field filtering in Express. Save the permitted patient change and its required audit event atomically. Keep preview and demo data fictional. Record decisions, test commands and outcomes in the pull request and handover.
+Use a separate implementation branch from current main and open a pull request with actual changes and test evidence. Keep patient profiles separate from sign-in accounts. Use revocable server-side sessions and enforce permissions and field filtering in Express. Save the permitted patient change and its required audit event atomically. Keep preview data fictional. Record decisions, test commands and outcomes in the pull request and handover.
 
 [Editable Sprint 1 designs](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=5-2)
 
-## Demo rehearsal
-
-| Time | Show |
-| --- | --- |
-| 0:00–0:40 | Sprint goal, five stories and actual test progress |
-| 0:40–1:00 | Sign in with a fictional reception account |
-| 1:00–1:40 | Search first, open registration, demonstrate validation, save and capture the patient ID |
-| 1:40–2:10 | Search by the new ID, update a permitted field and verify the value persisted |
-| 2:10–2:30 | Test a forbidden request, then open audit history with an authorized account |
-| 2:30–3:00 | Show test evidence and state the remaining work |
-
-Use the Figma prototype for a design rehearsal. Use the deployed application for acceptance only after verifying persisted registration, authorization, audit and logout. Record responsive checks, peer review and the Product Owner demo before marking work complete.
+Use the deployed application for acceptance after verifying persisted registration, authorization, audit and logout. Record responsive checks and peer review before marking work complete.
