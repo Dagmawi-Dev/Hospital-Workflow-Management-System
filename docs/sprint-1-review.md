@@ -4,18 +4,18 @@
 
 The Class D SRS and Agile plan limit this increment to US-01–US-05. Registration and access decisions are recorded in [Sprint 1](sprint-1.md). The design and coordination branch is under review in [PR #1](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/1). This is a coordination checkpoint. Record the actual sprint review and participant feedback after the live demonstration.
 
-| Evidence to attach | Status at checkpoint |
-| --- | --- |
-| Implementation PR with source, automated results and genuine contributions | [Draft PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) contains the implementation. Review and merge are pending. |
-| US-01 valid and invalid sign-in, logout and invalidated session | Local HTTP test passed with a substitute store. Hosted check pending. |
-| US-02 role checks and denial of unrelated patient record access | Local role denial test passed. Verify the full role and record matrix on the hosted app. |
-| US-03 both registration paths, generated IDs, invalid and duplicate cases, persistence | Reception registration passed locally with a substitute store. Verify both routes and duplicate handling on Atlas. |
-| US-04 authorized search, retrieval and permitted field edits | Local reception workflow passed at mobile and desktop sizes. Verify hosted persistence. |
-| US-05 permitted and denied audit events, restricted history, rollback on audit write failure | Local HTTP failure and denial checks passed. Verify live audit history and real MongoDB transaction rollback. |
-| Responsive browser run, Vercel commit/build, Atlas connectivity and deployed workflow smoke test | Client build and local responsive smoke passed. [TenaHub](https://tenahub-app.vercel.app/) serves the public UI. Configure a Preview-scoped Atlas connection and verify the API before the live demo. |
-| Research findings and genuine group contributions | Add a group-approved summary and links to reviewed PRs. Keep source responses private |
+Implementation verified against foundation commit `2da2b6b2dc0803f9c4764b04db80f614adc18b50` on December 11, 2026. The [deployed preview](https://group14-hwms-anphqsbz2-kokeb-academy.vercel.app/) uses the Atlas preview database. The shared Figma file includes [the current desktop and mobile screens](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=22-64) with 20 editable frames and 70 checked prototype links.
 
-Record the implementation commit, test command or manual steps, environment, observed outcome and unresolved defects for each check.
+| Story | Verified | Remaining preview evidence |
+| --- | --- | --- |
+| US-01 · Sign-in and sessions | Reception sign-in, failed sign-in and sign-out observed on the preview. Atlas no longer contained the test session after sign-out. Isolated MongoDB passed inactive accounts, expired sessions and logout replay rejection. | Repeat inactive and expired-session checks on the preview if required for hosted sign-off. |
+| US-02 · Role and record access | An isolated MongoDB replica set passed the role checks, including patient ownership, cross-patient rejection and restricted audit access. | Exercise the signed-in preview role matrix. |
+| US-03 · Patient registration | Both paths generated IDs and persisted fictional records in Atlas. The preview blocked a future birth date and rejected duplicate self-signup without creating a second account. Isolated MongoDB passed both duplicate paths and audit-failure rollback. | Repeat assisted duplicate and invalid registration cases on the preview if required for hosted sign-off. |
+| US-04 · Search and profile updates | Reception found the record by ID and name, changed the phone and reopened it. Atlas contained the updated value. Isolated MongoDB confirmed invalid or forbidden edits preserved the original record. | Repeat negative edit checks on the preview if required for hosted sign-off. |
+| US-05 · Audit history | Atlas contained permitted registration and update events and denied sign-ins. The isolated replica set verified admin-only audit access and rolled back updates and both registration paths when audit writes failed. | Open the audit UI as administrator and verify restricted access for other preview roles. |
+| Build and responsive behavior | `npm test` and `npm run build` passed. Local Chromium smoke checks passed at 390px and 1280px with a substitute store. | Record any feedback from the group demonstration. |
+
+[Draft implementation PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) remains open for review. The team review, participant feedback, genuine contributions and retrospective should be recorded after the group demonstration. Before production, review the production database credential scope and the broad Atlas network entry.
 
 ## Retrospective notes
 
