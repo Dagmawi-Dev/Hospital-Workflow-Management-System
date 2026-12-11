@@ -4,7 +4,7 @@
 
 The Class D SRS and Agile plan limit this increment to US-01–US-05. Registration and access decisions are recorded in [Sprint 1](sprint-1.md). The design and coordination branch is under review in [PR #1](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/1). This is a coordination checkpoint. Record the actual sprint review and participant feedback after the live demonstration.
 
-Implementation verified against foundation commit `2da2b6b2dc0803f9c4764b04db80f614adc18b50` on December 11, 2026. The [deployed preview](https://group14-hwms-anphqsbz2-kokeb-academy.vercel.app/) uses the Atlas preview database. The shared Figma file includes [the current desktop and mobile screens](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=22-64) with 20 editable frames and 70 checked prototype links.
+Implementation verified against foundation commit `2da2b6b2dc0803f9c4764b04db80f614adc18b50` on December 11, 2026. The [deployed preview](https://group14-hwms-anphqsbz2-kokeb-academy.vercel.app/) uses the Atlas preview database. The preview health endpoint reported ready. After sign-out, the session lookup, patient self-profile, reception search and audit endpoints each returned the application's sign-in-required response. The shared Figma file includes [the current desktop and mobile screens](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=22-64) with 20 editable frames and 70 checked prototype links.
 
 | Story | Verified | Remaining preview evidence |
 | --- | --- | --- |
