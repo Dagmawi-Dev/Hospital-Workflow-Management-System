@@ -1,0 +1,291 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './style.css';
+
+type Role = 'patient' | 'reception' | 'admin' | string;
+type PatientSummary = { patientId: string; fullName: string };
+type Patient = PatientSummary & { phone: string; birthDate: string };
+type Audit = { actor: string | null; action: string; target: string | null; timestamp: string; outcome: string };
+type View = 'landing' | 'home' | 'signup' | 'register' | 'profile' | 'edit';
+
+class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
+  const response = await fetch('/api' + path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (response.status === 204) return undefined as T;
+  const data = await response.json().catch(() => null);
+  if (!response.ok || data === null) {
+    throw new ApiError(response.status, data?.error ?? 'The service is unavailable. Try again.');
+  }
+  return data as T;
+}
+
+function Field({ label, name, type = 'text', value, maxLength, minLength, autoComplete }: {
+  label: string; name: string; type?: string; value?: string; maxLength?: number;
+  minLength?: number; autoComplete?: string;
+}) {
+  return <label>{label}<input required name={name} type={type} defaultValue={value}
+    maxLength={maxLength} minLength={minLength} autoComplete={autoComplete}
+    max={type === 'date' ? new Date().toISOString().slice(0, 10) : undefined} /></label>;
+}
+
+function PatientFields({ patient }: { patient?: Patient }) {
+  return <>
+    <Field name="fullName" label="Full name" value={patient?.fullName} maxLength={120} autoComplete="name" />
+    <Field name="phone" label="Phone number" type="tel" value={patient?.phone} maxLength={40} autoComplete="tel" />
+    <Field name="birthDate" label="Date of birth" type="date" value={patient?.birthDate} />
+  </>;
+}
+
+function Table({ headings, children }: { headings: string[]; children: ReactNode }) {
+  return <div className="table-wrap"><table><thead><tr>{headings.map(heading =>
+    <th key={heading} scope="col">{heading}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
+}
+
+function App() {
+  const [role, setRole] = useState<Role | null>(null);
+  const [view, setView] = useState<View>(() => {
+    if (location.hash === '#signin') return 'home';
+    if (location.hash === '#signup') return 'signup';
+    return 'landing';
+  });
+  const [patient, setPatient] = useState<Patient | null>(null);
+  const [matches, setMatches] = useState<PatientSummary[] | null>(null);
+  const [events, setEvents] = useState<Audit[] | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  function clearRecords() {
+    setPatient(null);
+    setMatches(null);
+    setEvents(null);
+  }
+
+  function show(view: View) {
+    setView(view);
+    setNotice('');
+    setError('');
+  }
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await fn();
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        clearRecords();
+        setRole(null);
+        setView('home');
+      }
+      setError(cause instanceof Error ? cause.message : 'The request failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    void run(async () => {
+      try {
+        const session = await api<{ role: Role }>('/session');
+        setRole(session.role);
+        setView('home');
+      } catch (cause) {
+        if (view !== 'landing' && !(cause instanceof ApiError && cause.status === 401)) throw cause;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (role === 'patient') void run(async () => setPatient(await api<Patient>('/me/patient')));
+    if (role === 'admin') void run(async () => setEvents(await api<Audit[]>('/audit')));
+  }, [role]);
+
+  function submit(fn: (values: Record<string, FormDataEntryValue>) => Promise<void>) {
+    return (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      const fields = Object.fromEntries(new FormData(event.currentTarget));
+      void run(() => fn(fields));
+    };
+  }
+
+  function openPatient(id: string) {
+    void run(async () => {
+      setPatient(await api<Patient>('/patients/' + encodeURIComponent(id)));
+      setView('profile');
+    });
+  }
+
+  function signOut() {
+    void run(async () => {
+      await api('/logout', 'POST', {});
+      clearRecords();
+      setRole(null);
+      setView('home');
+      setNotice('You signed out.');
+    });
+  }
+
+  let title = 'Sign in';
+  let content: ReactNode;
+
+  if (!role && view === 'signup') {
+    title = 'Create your patient account';
+    content = <><p>If reception already registered you, ask reception for help before creating an account.</p>
+      <form onSubmit={submit(async fields => {
+        await api('/signup', 'POST', fields);
+        setView('home');
+        setNotice('Account created. Sign in to view your patient profile.');
+      })}>
+        <PatientFields />
+        <Field name="email" label="Sign-in email" type="email" maxLength={254} autoComplete="email" />
+        <Field name="password" label="Password (at least 12 characters)" type="password" minLength={12}
+          maxLength={128} autoComplete="new-password" />
+        <div className="actions"><button disabled={busy}>Create account</button>
+          <button type="button" className="secondary" onClick={() => show('home')} disabled={busy}>Back to sign in</button></div>
+      </form></>;
+  } else if (!role) {
+    content = <><p>Use your individual account to access the hospital workspace.</p>
+      <form onSubmit={submit(async fields => {
+        const session = await api<{ role: Role }>('/session', 'POST', fields);
+        clearRecords();
+        setRole(session.role);
+        setView('home');
+      })}>
+        <Field name="email" label="Email address" type="email" maxLength={254} autoComplete="username" />
+        <Field name="password" label="Password" type="password" maxLength={128} autoComplete="current-password" />
+        <div className="actions"><button disabled={busy}>Sign in</button>
+          <button type="button" className="secondary" onClick={() => show('signup')} disabled={busy}>Patient signup</button></div>
+      </form></>;
+  } else if (role === 'reception' && (view === 'register' || (view === 'edit' && patient))) {
+    const editing = view === 'edit' && patient !== null;
+    title = editing ? 'Edit patient profile' : 'Register a patient';
+    content = <><p>{editing ? 'Correct the basic patient details.' : 'Check for an existing patient before creating a record.'}</p>
+      <form key={view} onSubmit={submit(async fields => {
+        const saved = editing && patient
+          ? await api<Patient>('/patients/' + encodeURIComponent(patient.patientId), 'PATCH', fields)
+          : await api<Patient>('/patients', 'POST', fields);
+        setPatient(saved);
+        setMatches(null);
+        setView('profile');
+        setNotice(editing ? 'Patient profile saved.' : 'Patient registered. Record and audit event saved.');
+      })}>
+        <PatientFields patient={editing ? patient ?? undefined : undefined} />
+        <div className="actions"><button disabled={busy}>{editing ? 'Save changes' : 'Save registration'}</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => show(editing ? 'profile' : 'home')}>Cancel</button></div>
+      </form></>;
+  } else if (role === 'patient' || (role === 'reception' && view === 'profile' && patient)) {
+    title = role === 'patient' ? 'Your patient profile' : 'Patient profile';
+    content = patient ? <>
+      <dl><dt>Patient ID</dt><dd>{patient.patientId}</dd><dt>Full name</dt><dd>{patient.fullName}</dd>
+        <dt>Phone number</dt><dd>{patient.phone}</dd><dt>Date of birth</dt><dd>{patient.birthDate}</dd></dl>
+      {role === 'reception' && <div className="actions"><button onClick={() => show('edit')}>Edit profile</button>
+        <button className="secondary" onClick={() => show('home')}>Back to search</button></div>}
+    </> : <p>{busy ? 'Loading profile…' : 'No patient profile is available.'}</p>;
+  } else if (role === 'reception') {
+    title = 'Reception workspace';
+    content = <><p>Search for an existing patient before starting registration.</p>
+      <form onSubmit={submit(async fields => {
+        setMatches(null);
+        setMatches(await api<PatientSummary[]>('/patients?q=' + encodeURIComponent(String(fields.query))));
+      })}>
+        <Field name="query" label="Patient ID or name" maxLength={120} />
+        <div className="actions"><button disabled={busy}>Search patients</button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => show('register')}>Register patient</button></div>
+      </form>
+      {matches?.length ? <Table headings={['Patient ID', 'Full name', 'Action']}>{matches.map(match =>
+        <tr key={match.patientId}><td>{match.patientId}</td><td>{match.fullName}</td>
+          <td><button className="secondary" disabled={busy} onClick={() => openPatient(match.patientId)}
+            aria-label={'Open profile for ' + match.fullName}>Open profile</button></td></tr>)}</Table>
+        : matches && <p role="status">No patients found. Check the ID or spelling, or register the patient.</p>}</>;
+  } else if (role === 'admin') {
+    title = 'Audit history';
+    content = <><p>Review protected changes and access decisions.</p>
+      <button className="secondary" disabled={busy} onClick={() => void run(async () => setEvents(await api<Audit[]>('/audit')))}>
+        Refresh audit history</button>
+      {events?.length ? <Table headings={['Time', 'Actor', 'Action', 'Record', 'Outcome']}>{events.map((item, i) =>
+        <tr key={item.timestamp + i}><td>{new Date(item.timestamp).toLocaleString()}</td>
+          <td>{item.actor ?? 'Unknown'}</td><td>{item.action}</td><td>{item.target ?? '—'}</td><td>{item.outcome}</td></tr>)}</Table>
+        : events && <p>No audit events recorded.</p>}</>;
+  } else {
+    title = 'Access denied';
+    content = <p>Your account has no Sprint 1 patient or audit permissions.</p>;
+  }
+
+  const brand = <span className="brand"><img src="/favicon.svg" alt="" width="36" height="36" />
+    <strong>Tena<span>Hub</span></strong></span>;
+  const workspace = role === 'reception' ? 'Reception' : role === 'admin' ? 'Administration' : role === 'patient' ? 'Patient portal' : 'Workspace';
+
+  return <div className={role ? 'workspace-layout' : 'public-layout'}>
+    {role ? <aside className="workspace-sidebar">
+      <div className="sidebar-brand">{brand}<span className="workspace-name">{workspace}</span></div>
+      <nav className="sidebar-nav" aria-label="Workspace navigation">
+        {role === 'reception' && <>
+          <button className="nav-item" aria-current={view !== 'register' ? 'page' : undefined} disabled={busy} onClick={() => show('home')}>Patient directory</button>
+          <button className="nav-item" aria-current={view === 'register' ? 'page' : undefined} disabled={busy} onClick={() => show('register')}>New registration</button>
+        </>}
+        {role === 'patient' && <span className="nav-item" aria-current="page">My profile</span>}
+        {role === 'admin' && <span className="nav-item" aria-current="page">Audit history</span>}
+      </nav>
+      <button className="secondary sign-out" onClick={signOut} disabled={busy}>Sign out</button>
+    </aside> : <header className="site-header"><nav aria-label="Account navigation">
+      <a className="brand-home" href="/" onClick={event => { event.preventDefault(); show('landing'); }}>{brand}</a>
+      <div className="account-links">
+        <button className={view === 'home' ? 'selected' : ''} onClick={() => show('home')} disabled={busy}>Login</button>
+        <button className={view === 'signup' ? 'selected' : ''} onClick={() => show('signup')} disabled={busy}>Register</button>
+      </div>
+    </nav></header>}
+    {!role && view === 'landing' ? <main className="landing-main">
+      <section className="landing-hero" aria-labelledby="landing-title">
+        <div className="hero-copy">
+          <h1 id="landing-title">Manage patient records in one place.</h1>
+          <p>Register with TenaHub to view your patient profile, or sign in as staff to help patients at reception.</p>
+          <div className="actions">
+            <button onClick={() => show('home')}>Sign in</button>
+            <button className="secondary" onClick={() => show('signup')}>Create patient account</button>
+          </div>
+          <div className="hero-pulse" aria-hidden="true">
+            <svg viewBox="0 0 400 54" focusable="false">
+              <path className="pulse-guide" d="M0 28H400" />
+              <path className="pulse-track" pathLength="100"
+                d="M0 28H40L54 13 67 39 82 28H121L134 28 150 7 165 49 181 28H230L244 18 255 33 270 28H314L328 9 342 45 356 28H400" />
+            </svg>
+          </div>
+        </div>
+        <div className="hero-visual" aria-label="Example of the reception workspace using fictional data">
+          <div className="hero-window">
+            <div className="hero-window-bar"><img src="/favicon.svg" alt="" width="27" height="27" /><strong>Reception workspace</strong></div>
+            <div className="hero-window-body">
+              <strong>Patient directory</strong>
+              <div className="hero-search">Search by patient ID or name</div>
+              <div className="hero-record"><span className="hero-initials" aria-hidden="true">SD</span>
+                <span><strong>Samira Demo</strong><small>Patient ID · P-1001</small></span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <footer>Academic prototype · Fictional records only</footer>
+    </main> : <main className={role ? 'workspace-main' : 'account-main'}>
+      <h1>{title}</h1>
+      <section className="content-panel" aria-label={title}>
+        {error && <p className="error" role="alert">{error}</p>}
+        {notice && <p className="notice" role="status">{notice}</p>}
+        {content}
+      </section>
+      <footer>Academic prototype · Fictional records only</footer>
+    </main>}
+  </div>;
+}
+
+createRoot(document.getElementById('root')!).render(<App />);

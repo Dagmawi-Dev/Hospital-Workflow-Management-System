@@ -14,7 +14,11 @@ A small outpatient workflow application. Sprint 1 establishes the patient regist
 
 ## Development
 
-Node.js 22, React/TypeScript, Express and MongoDB. See [local setup](docs/setup.md) and [Sprint 1](docs/sprint-1.md) for details.
+Use Node.js 22 and run `npm ci`. Start the API with `NODE_ENV=development`, `MONGODB_URI` and `MONGODB_DB` set in your shell, then run `npm start`. Run `npm run dev` in a separate terminal for the React client. Run `npm test` for the API tests and `npm run build` for the client build.
+
+Use a scoped MongoDB replica-set or Atlas database. For fictional staff accounts, set `DEMO_RECEPTION_PASSWORD` and `DEMO_ADMIN_PASSWORD` privately, then run `npm run seed:demo`. This provisions `reception@example.test` and `admin@example.test`. Existing accounts retain their credentials. Create a fictional patient account through signup.
+
+See the [API contract](docs/backend-foundation.md) and the [Sprint 1 acceptance criteria](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/blob/sprint-1/coordination/docs/sprint-1.md).
 
 Use only fictional records for development and demonstrations.
 
