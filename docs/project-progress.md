@@ -102,3 +102,10 @@ The application preview uses [tenahub-app.vercel.app](https://tenahub-app.vercel
 1. Preview database: checked the current deployment at https://tenahub-app.vercel.app. The readiness endpoint returned HTTP 503 and Vercel lists MONGODB_URI for Production only. The Atlas management session requires sign-in before a scoped Preview connection can be provisioned.
 2. Acceptance: the client build, two automated tests and desktop and mobile Chromium reception checks passed locally with a substitute store. Live registration, authorization, audit, persistence and rollback checks still require the Preview database.
 3. Closeout: coordination PR #1 and implementation PR #2 remain open. The demo run sheet and acceptance checklist are in [Sprint 1 review](sprint-1-review.md). Complete live acceptance before merging implementation and showing it as done.
+
+## Preview database connected · December 11, 2026
+
+- Atlas Cluster0 is active. The Sprint 1 Vercel Preview branch has a sensitive database credential restricted to readWrite on hwms_preview. Preview /api/health returned HTTP 200 with the connected database. Production kept its existing configuration.
+- Live verification found Vercel returned 404 on nested patient routes. The implementation branch now has explicit entry points. On the rebuilt preview, the self-profile and patient-record URLs returned the application's HTTP 401 for a signed-out request. Search and audit also returned 401 on the database-connected preview.
+- Added fictional reception and administrator fixtures to hwms_preview. A separate acceptance runner was redirected to Vercel Authentication. Full signed-in workflow, persistence and forced rollback verification remain pending. Keep the implementation PR open until those checks and review are complete.
+- Atlas still lists an unused scoped preview database user from the first provisioning attempt. The deployed preview uses the separate tenahub_preview_app user. The existing production database user has a wider role than the preview user and should be reviewed before release.
