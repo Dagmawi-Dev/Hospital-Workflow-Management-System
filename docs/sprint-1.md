@@ -47,6 +47,6 @@ The production `MONGODB_URI` is already configured for the Atlas Group14-HWMS pr
 
 Use a separate implementation branch from current main and open a pull request with actual changes and test evidence. Keep patient profiles separate from sign-in accounts. Use revocable server-side sessions and enforce permissions and field filtering in Express. Save the permitted patient change and its required audit event atomically. Keep preview data fictional. Record decisions, test commands and outcomes in the pull request and handover.
 
-[Editable Sprint 1 designs](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=5-2)
+[Current TenaHub Sprint 1 designs](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=22-64)
 
 Use the deployed application for acceptance after verifying persisted registration, authorization, audit and logout. Record responsive checks and peer review before marking work complete.
