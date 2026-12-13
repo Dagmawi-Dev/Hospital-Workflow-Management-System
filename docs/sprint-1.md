@@ -34,14 +34,14 @@ Use server-side session identity and role/record checks on every protected route
 
 ### Deployment configuration
 
-Use the existing `kokeb-academy/group14-hwms` project, Node.js 22, a React/TypeScript client and same-origin Express API under `/api`. Keep `main` as production and verify a branch preview first. Set the build and output paths after the implementation establishes the actual repository layout. Use HTTPS and server-side revocable sessions with Secure, HttpOnly, SameSite cookies in deployed environments. Keep secrets server-side and out of git.
+Use the existing `kokeb-academy/group14-hwms` project, Node.js 22, a React/TypeScript client and same-origin Express API under `/api`. Keep `main` as production and verify a branch preview first. Vercel runs `npm run build` and serves `client/dist`. Use HTTPS and server-side revocable sessions with Secure, HttpOnly, SameSite cookies in deployed environments. Keep secrets server-side and out of git.
  
 The production `MONGODB_URI` is already configured for the Atlas Group14-HWMS project. Use the `hwms` database in production and a separate `hwms_preview` database with scoped preview credentials for preview. Verify actual privileges and Atlas network connectivity before deployment. If preview credentials are unavailable, run integration locally and keep hosted preview acceptance pending. Use synthetic seed records only. Run a sanitized readiness check, exercise the five story flows on the preview, and record the commit, deployment URL, results and any pending checks before production.
 
 
 ## Implementation handoff
 
-1. Follow the local AGENTS.md and confirm the implementation branch starts from current main. Use this decision record from draft PR #1 while it is under review.
+1. Start changes from current main and check the [review evidence](sprint-1-review.md).
 2. Implement the data constraints, sessions and authorization first. Then connect reception registration, patient signup, lookup, profile updates and audit history to the editable Figma flows.
 3. Test both registration paths, duplicate and retry behavior, cross-patient access, forbidden writes, session revocation and audit-write rollback. Record responsive checks and deployed smoke results in the implementation PR.
 

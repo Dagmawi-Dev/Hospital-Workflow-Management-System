@@ -2,7 +2,7 @@
 
 ## Review checkpoint
 
-The Class D SRS and Agile plan limit this increment to US-01–US-05. Registration and access decisions are recorded in [Sprint 1](sprint-1.md). The design and coordination branch is under review in [PR #1](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/1). This is a coordination checkpoint. Record participant feedback and review outcomes after the sprint review.
+The Class D SRS and Agile plan limit this increment to US-01–US-05. Registration and access decisions are recorded in [Sprint 1](sprint-1.md). The design and coordination branch is documented in [PR #1](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/1). This is a coordination checkpoint. Record participant feedback and review outcomes after the sprint review.
 
 Implementation verified against foundation commit `2da2b6b2dc0803f9c4764b04db80f614adc18b50` on December 11, 2026. The [deployed preview](https://group14-hwms-anphqsbz2-kokeb-academy.vercel.app/) uses the Atlas preview database. The preview health endpoint reported ready. After sign-out, the session lookup, patient self-profile, reception search and audit endpoints each returned the application's sign-in-required response. The shared Figma file includes [the current desktop and mobile screens](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=22-64) with 20 editable frames and 70 checked prototype links.
 
@@ -15,7 +15,7 @@ Implementation verified against foundation commit `2da2b6b2dc0803f9c4764b04db80f
 | US-05 · Audit history | Atlas contained permitted registration and update events and denied sign-ins. The isolated replica set verified admin-only audit access and rolled back updates and both registration paths when audit writes failed. | Open the audit UI as administrator and verify restricted access for other preview roles. |
 | Build and responsive behavior | `npm test` and `npm run build` passed. Chromium checks passed at 390px and 1280px against the Express API and an isolated MongoDB 7.0.24 replica set. Covered public landing, self-signup and own-profile display, inactive and wrong-password rejection, reception create/search/edit/duplicate rejection, the save-failure message with successful database rollback, administrator audit and refresh, other-staff access denial, and logout. No page-wide horizontal overflow occurred on the checked screens, and no uncaught browser errors were observed. | Record feedback from the sprint review. |
 
-[Draft implementation PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) remains open for review. Record the team review, participant feedback, group contributions and retrospective outcomes when available. Before production, review the production database credential scope and the broad Atlas network entry.
+[Implementation PR #2](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/pull/2) merged into main. The [live app](https://group14-hwms.vercel.app/) returned HTTP 200 from its readiness endpoint on December 13. The workflow results above apply to preview and local testing. Record the team review, participant feedback, group contributions and retrospective outcomes when available. Review the production database credential scope and the broad Atlas network entry.
 
 ## Retrospective notes
 
