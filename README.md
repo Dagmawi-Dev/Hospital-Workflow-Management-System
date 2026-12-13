@@ -1,4 +1,6 @@
-# Hospital Workflow Management System
+# TenaHub · Hospital Workflow Management System
+
+[Open TenaHub](https://group14-hwms.vercel.app/) · [Desktop and mobile designs](https://www.figma.com/design/PT8NDqmm7CGdH2pM6wpDyS/?node-id=22-64)
 
 Group 14 · Addis Ababa University · CoSc3311
 
@@ -18,7 +20,7 @@ Use Node.js 22 and run `npm ci`. Start the API with `NODE_ENV=development`, `MON
 
 Use a scoped MongoDB replica-set or Atlas database. For fictional staff accounts, set `DEMO_RECEPTION_PASSWORD` and `DEMO_ADMIN_PASSWORD` privately, then run `npm run seed:demo`. This provisions `reception@example.test` and `admin@example.test`. Existing accounts retain their credentials. Create a fictional patient account through signup.
 
-See the [API contract](docs/backend-foundation.md) and the [Sprint 1 acceptance criteria](https://github.com/Dagmawi-Dev/Hospital-Workflow-Management-System/blob/sprint-1/coordination/docs/sprint-1.md).
+See [local setup](docs/setup.md), the [API contract](docs/backend-foundation.md), [Sprint 1 requirements](docs/sprint-1.md), [test results](docs/sprint-1-review.md) and [project handover](docs/project-progress.md).
 
 Use only fictional records for development and demonstrations.
 
