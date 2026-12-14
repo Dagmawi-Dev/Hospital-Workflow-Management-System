@@ -72,13 +72,20 @@ function Table({ headings, children }: { headings: string[]; children: ReactNode
     <th key={heading} scope="col">{heading}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 }
 
+function publicView(): View {
+  if (location.hash === '#signin') return 'home';
+  if (location.hash === '#signup') return 'signup';
+  return 'landing';
+}
+
+function accountUrl(view: View) {
+  const hash = view === 'signup' ? '#signup' : view === 'home' ? '#signin' : '';
+  return location.pathname + location.search + hash;
+}
+
 function App() {
   const [role, setRole] = useState<Role | null>(null);
-  const [view, setView] = useState<View>(() => {
-    if (location.hash === '#signin') return 'home';
-    if (location.hash === '#signup') return 'signup';
-    return 'landing';
-  });
+  const [view, setView] = useState<View>(publicView);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [matches, setMatches] = useState<PatientSummary[] | null>(null);
   const [events, setEvents] = useState<Audit[] | null>(null);
@@ -92,7 +99,23 @@ function App() {
     setEvents(null);
   }
 
+  useEffect(() => {
+    if (role) return;
+    function restore() {
+      setView(publicView());
+      setError('');
+      setNotice('');
+    }
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [role]);
+
+  useEffect(() => {
+    if (!role) window.scrollTo(0, 0);
+  }, [view, role]);
+
   function show(view: View) {
+    if (!role && view !== publicView()) history.pushState(null, '', accountUrl(view));
     setView(view);
     setNotice('');
     setError('');
@@ -108,6 +131,7 @@ function App() {
       if (cause instanceof ApiError && cause.status === 401) {
         clearRecords();
         setRole(null);
+        history.replaceState(null, '', accountUrl('home'));
         setView('home');
       }
       setError(cause instanceof Error ? cause.message : 'The request failed.');
@@ -154,6 +178,7 @@ function App() {
       await api('/logout', 'POST', {});
       clearRecords();
       setRole(null);
+      history.replaceState(null, '', accountUrl('home'));
       setView('home');
       setNotice('You signed out.');
     });
@@ -167,6 +192,7 @@ function App() {
     content = <><p>Already registered at reception? Ask staff for help before creating an account.</p>
       <form key="signup" onSubmit={submit(async fields => {
         await api('/signup', 'POST', fields);
+        history.replaceState(null, '', accountUrl('home'));
         setView('home');
         setNotice('Account created. Sign in to view your patient profile.');
       })}>
@@ -278,6 +304,19 @@ function App() {
   if (!role && view !== 'landing') {
     const signup = view === 'signup';
     return <main className="auth">
+      <div className="auth-nav">
+        <a href={accountUrl('landing')} onClick={event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          show('landing');
+        }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 12H4m7-7-7 7 7 7" />
+          </svg>
+          Back to home
+        </a>
+      </div>
       <div className="auth-card">
         <div className="auth-art"><img src="/tenahub-care.jpg" alt="" /></div>
         <section key={view} aria-labelledby="auth-title">
