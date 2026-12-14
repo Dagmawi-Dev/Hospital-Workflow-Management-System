@@ -1,3 +1,4 @@
+import { Avatar, PortraitFields } from './Portrait';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -5,7 +6,7 @@ import './style.css';
 
 type Role = 'patient' | 'reception' | 'admin' | string;
 type PatientSummary = { patientId: string; fullName: string };
-type Patient = PatientSummary & { phone: string; birthDate: string };
+type Patient = PatientSummary & { phone: string; birthDate: string; gender?: string; photo?: string };
 type Audit = { actor: string | null; action: string; target: string | null; timestamp: string; outcome: string };
 type View = 'landing' | 'home' | 'signup' | 'register' | 'profile' | 'edit';
 
@@ -135,6 +136,7 @@ function App() {
   function submit(fn: (values: Record<string, FormDataEntryValue>) => Promise<void>) {
     return (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+      if (event.currentTarget.querySelector('.photo-controls button:disabled')) return;
       const fields = Object.fromEntries(new FormData(event.currentTarget));
       void run(() => fn(fields));
     };
@@ -189,6 +191,22 @@ function App() {
         <PasswordField />
         <button disabled={busy}>Sign in</button>
       </form></>;
+  } else if (role === 'patient' && patient && view === 'edit') {
+    title = 'Edit profile';
+    content = <form onSubmit={submit(async fields => {
+      const saved = await api<Patient>('/me/patient', 'PATCH', fields);
+      setPatient(saved);
+      setView('home');
+      setNotice('Profile saved.');
+    })}>
+      <PortraitFields patient={patient} />
+      <Field name="phone" label="Phone number" type="tel" value={patient.phone} maxLength={40} autoComplete="tel" />
+      <p>Ask reception to correct your name or date of birth.</p>
+      <div className="actions">
+        <button disabled={busy}>Save changes</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => show('home')}>Cancel</button>
+      </div>
+    </form>;
   } else if (role === 'reception' && (view === 'register' || (view === 'edit' && patient))) {
     const editing = view === 'edit' && patient !== null;
     title = editing ? 'Edit patient profile' : 'Register a patient';
@@ -202,6 +220,7 @@ function App() {
         setView('profile');
         setNotice(editing ? 'Patient profile saved.' : 'Patient registered. Record and audit event saved.');
       })}>
+        <PortraitFields patient={editing ? patient ?? undefined : undefined} />
         <PatientFields patient={editing ? patient ?? undefined : undefined} />
         <div className="actions"><button disabled={busy}>{editing ? 'Save changes' : 'Save registration'}</button>
           <button type="button" className="secondary" disabled={busy} onClick={() => show(editing ? 'profile' : 'home')}>Cancel</button></div>
@@ -209,10 +228,18 @@ function App() {
   } else if (role === 'patient' || (role === 'reception' && view === 'profile' && patient)) {
     title = role === 'patient' ? 'Your patient profile' : 'Patient profile';
     content = patient ? <>
-      <dl><dt>Patient ID</dt><dd>{patient.patientId}</dd><dt>Full name</dt><dd>{patient.fullName}</dd>
-        <dt>Phone number</dt><dd>{patient.phone}</dd><dt>Date of birth</dt><dd>{patient.birthDate}</dd></dl>
-      {role === 'reception' && <div className="actions"><button onClick={() => show('edit')}>Edit profile</button>
-        <button className="secondary" onClick={() => show('home')}>Back to search</button></div>}
+      <div className="profile-summary">
+        <Avatar {...patient} />
+        <h2>{patient.fullName}</h2>
+        <button disabled={busy} onClick={() => show('edit')}>Edit profile</button>
+      </div>
+      <dl className="profile-details">
+        <div><dt>Patient ID</dt><dd>{patient.patientId}</dd></div>
+        <div><dt>Phone number</dt><dd>{patient.phone}</dd></div>
+        <div><dt>Date of birth</dt><dd>{patient.birthDate}</dd></div>
+        <div><dt>Gender</dt><dd>{patient.gender || 'Not specified'}</dd></div>
+      </dl>
+      {role === 'reception' && <button className="secondary" onClick={() => show('home')}>Back to search</button>}
     </> : <p>{busy ? 'Loading profile…' : 'No patient profile is available.'}</p>;
   } else if (role === 'reception') {
     title = 'Reception workspace';
@@ -267,7 +294,6 @@ function App() {
           </div>
         </section>
       </div>
-      <footer>Academic prototype · Fictional records only</footer>
     </main>;
   }
 
@@ -319,7 +345,6 @@ function App() {
           </div>
         </div>
       </section>
-      <footer>Academic prototype · Fictional records only</footer>
     </main> : <main className="workspace-main">
       <h1>{title}</h1>
       <section className="content-panel" aria-label={title}>
@@ -327,7 +352,6 @@ function App() {
         {notice && <p className="notice" role="status">{notice}</p>}
         {content}
       </section>
-      <footer>Academic prototype · Fictional records only</footer>
     </main>}
   </div>;
 }

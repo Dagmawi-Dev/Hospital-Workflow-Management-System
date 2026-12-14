@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { digest } = require('./security.cjs');
 
-const patientFields = { _id: 0, patientId: 1, fullName: 1, phone: 1, birthDate: 1 };
+const patientFields = { _id: 0, patientId: 1, fullName: 1, phone: 1, birthDate: 1, gender: 1, photo: 1 };
 
 function lookupFields(fields) {
   const nameKey = fields.fullName.normalize('NFKC').toLowerCase();
@@ -73,6 +73,16 @@ function createStore(client, db) {
     },
     patient(filter) {
       return patients.findOne(filter, { projection: patientFields });
+    },
+    updateOwn(accountId, changes, event) {
+      return transact(async session => {
+        const current = await patients.findOne({ accountId }, { session, projection: patientFields });
+        if (!current) return null;
+        const updated = { ...current, ...changes };
+        await patients.updateOne({ accountId }, { $set: { ...lookupFields(updated), updatedAt: new Date() } }, { session });
+        await audit.insertOne({ ...event, target: current.patientId }, { session });
+        return updated;
+      });
     },
     update(patientId, fields, event) {
       return transact(async session => {

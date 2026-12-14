@@ -51,3 +51,37 @@ test('sign-in, role denial, audit-required failure and session revocation', asyn
   assert.equal((await post('/api/logout', {}, cookie)).status, 204);
   assert.equal((await fetch(url + '/api/session', { headers: { cookie } })).status, 401);
 });
+
+test('patient edits use session ownership and reject protected fields and invalid photos', async t => {
+  const edits = [], audit = [];
+  const patient = { patientId: 'P-own', fullName: 'Example', birthDate: '2000-01-01', phone: '0911000000' };
+  const store = {
+    session: async () => ({ _id: 'own', role: 'patient' }),
+    patient: async filter => filter.accountId === 'own' ? patient : null,
+    event: async e => audit.push(e),
+    updateOwn: async (id, changes, event) => {
+      edits.push({id,changes,event});
+      return {...patient, ...changes};
+    },
+  };
+  const server = createApp(store, {secure:false}).listen(0,'127.0.0.1');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server,'listening');
+  const patch = (data, signedIn=true) => fetch('http://127.0.0.1:' + server.address().port + '/api/me/patient', {
+    method:'PATCH', headers: { 'Content-Type':'application/json', cookie: signedIn ? 'hwms_session=' + 'a'.repeat(64) : '' },
+    body:JSON.stringify({phone:'0911000001', ...data}),
+  });
+  assert.equal((await patch({},false)).status,401);
+  for (const field of ['accountId','patientId','fullName','birthDate','role']) {
+    assert.equal((await patch({[field]:'other'})).status,400);
+  }
+  assert.equal((await patch({gender:'unexpected'})).status,400);
+  assert.equal((await patch({photo:'data:image/svg+xml,invalid'})).status,400);
+  assert.equal((await patch({photo:'x'.repeat(110000)})).status,413);
+  assert.equal(edits.length,0);
+  assert.equal((await patch({gender:'Female', photo:''})).status,200);
+  assert.equal(edits[0].id,'own');
+  assert.deepEqual(edits[0].changes,{phone:'0911000001',gender:'Female',photo:''});
+  assert.equal(edits[0].event.action,'self-update');
+  assert.ok(audit.every(e=>e.outcome==='denied'));
+});

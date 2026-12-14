@@ -102,7 +102,6 @@ dd { margin: 2px 0 14px; overflow-wrap: anywhere; }
 .error, .notice { border-radius: 7px; padding: 10px; }
 .error { background: #ffebe7; color: #812c21; }
 .notice { background: #e9f4ef; color: #1b563d; }
-footer { margin-top: 18px; color: var(--muted); font-size: .8rem; }
 
 @media (max-width: 700px) {
   .workspace-layout { grid-template-columns: minmax(0, 1fr); }
@@ -144,7 +143,6 @@ footer { margin-top: 18px; color: var(--muted); font-size: .8rem; }
 .hero-record { display: flex; align-items: center; gap: 10px; padding: 11px; border: 1px solid var(--line); border-radius: 8px; }
 .hero-initials { display: grid; place-items: center; flex: 0 0 36px; height: 36px; border-radius: 50%; color: var(--blue); background: #e8efff; font-weight: 700; font-size: .82rem; }
 .hero-record small { display: block; color: var(--muted); }
-.landing-main > footer { border-top: 1px solid #cfdef3; padding: 16px 0 20px; }
 @media (max-width: 700px) {
   .landing-hero { grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 38px; }
 }
@@ -240,3 +238,21 @@ footer { margin-top: 18px; color: var(--muted); font-size: .8rem; }
 @media (max-width: 399px) {
   .account-pair { grid-template-columns: minmax(0,1fr); }
 }
+
+.profile-summary, .photo-controls { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.avatar { width: 88px; height: 88px; border-radius: 50%; overflow: hidden; }
+.profile-summary h2 { flex: 1 1 160px; overflow-wrap: anywhere; margin: 0; font-size: 22px; }
+.profile-summary button, .workspace-main form .actions button:first-child { background: var(--blue); }
+.profile-details { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 24px; border-top: 1px solid var(--line); padding: 24px 0 8px; margin-top: 24px; }
+.profile-details dt, .photo-controls small { display: block; font-size: 14px; color: var(--muted); font-weight: 500; }
+.profile-details dd { margin: 5px 0 0; font-weight: 600; }
+.photo-controls small { margin-top: 6px; }
+.remove-photo { background: transparent; color: #9a392e; }
+.remove-photo:hover { background: #ffebe7; }
+.workspace-main select { font: inherit; color: inherit; padding: 10px; background: white; min-height: 44px; border: 1px solid #8aadd3; border-radius: 7px; }
+@media (prefers-reduced-motion: no-preference) {
+  .portrait { animation: breathe 4s ease-in-out infinite; }
+  .eyes { transform-origin: 44px 38px; animation: blink 5s infinite; }
+}
+@keyframes breathe { 50% { transform: translateY(-2px); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.05); } }
