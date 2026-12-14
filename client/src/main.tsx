@@ -29,11 +29,11 @@ async function api<T>(path: string, method = 'GET', body?: object): Promise<T> {
   return data as T;
 }
 
-function Field({ label, name, type = 'text', value, maxLength, minLength, autoComplete }: {
-  label: string; name: string; type?: string; value?: string; maxLength?: number;
+function Field({ label, name, type = 'text', value, placeholder, maxLength, minLength, autoComplete }: {
+  label: string; name: string; placeholder?: string; type?: string; value?: string; maxLength?: number;
   minLength?: number; autoComplete?: string;
 }) {
-  return <label>{label}<input required name={name} type={type} defaultValue={value}
+  return <label>{label}<input required placeholder={placeholder} name={name} type={type} defaultValue={value}
     maxLength={maxLength} minLength={minLength} autoComplete={autoComplete}
     max={type === 'date' ? new Date().toISOString().slice(0, 10) : undefined} /></label>;
 }
@@ -44,6 +44,26 @@ function PatientFields({ patient }: { patient?: Patient }) {
     <Field name="phone" label="Phone number" type="tel" value={patient?.phone} maxLength={40} autoComplete="tel" />
     <Field name="birthDate" label="Date of birth" type="date" value={patient?.birthDate} />
   </>;
+}
+
+function PasswordField({ signup = false }: { signup?: boolean }) {
+  const [visible, setVisible] = useState(false);
+  return <div className="password-field">
+    <label htmlFor="account-password">Password</label>
+    <div>
+      <input id="account-password" required name="password" type={visible ? 'text' : 'password'}
+        minLength={signup ? 12 : undefined} maxLength={128}
+        placeholder={signup ? 'At least 12 characters' : 'Enter your password'}
+        autoComplete={signup ? 'new-password' : 'current-password'} />
+      <button type="button" aria-label={visible ? 'Hide password' : 'Show password'}
+        onClick={() => setVisible(!visible)}>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <path d="M2 12Q12 -4 22 12Q12 28 2 12Z" /><circle cx="12" cy="12" r="3" />
+          {visible && <path d="M3 3L21 21" />}
+        </svg>
+      </button>
+    </div>
+  </div>;
 }
 
 function Table({ headings, children }: { headings: string[]; children: ReactNode }) {
@@ -137,36 +157,37 @@ function App() {
     });
   }
 
-  let title = 'Sign in';
+  let title = 'Welcome back';
   let content: ReactNode;
 
   if (!role && view === 'signup') {
-    title = 'Create your patient account';
-    content = <><p>If reception already registered you, ask reception for help before creating an account.</p>
-      <form onSubmit={submit(async fields => {
+    title = 'Create patient account';
+    content = <><p>Already registered at reception? Ask staff for help before creating an account.</p>
+      <form key="signup" onSubmit={submit(async fields => {
         await api('/signup', 'POST', fields);
         setView('home');
         setNotice('Account created. Sign in to view your patient profile.');
       })}>
-        <PatientFields />
-        <Field name="email" label="Sign-in email" type="email" maxLength={254} autoComplete="email" />
-        <Field name="password" label="Password (at least 12 characters)" type="password" minLength={12}
-          maxLength={128} autoComplete="new-password" />
-        <div className="actions"><button disabled={busy}>Create account</button>
-          <button type="button" className="secondary" onClick={() => show('home')} disabled={busy}>Back to sign in</button></div>
+        <Field name="fullName" label="Full name" placeholder="First and last name" maxLength={120} autoComplete="name" />
+        <div className="account-pair">
+          <Field name="phone" type="tel" label="Phone number" placeholder="09XX XXX XXX" maxLength={40} autoComplete="tel" />
+          <Field name="birthDate" label="Date of birth" type="date" autoComplete="bday" />
+        </div>
+        <Field name="email" label="Email address" placeholder="you@example.com" type="email" maxLength={254} autoComplete="email" />
+        <PasswordField signup />
+        <button disabled={busy}>Create account</button>
       </form></>;
   } else if (!role) {
-    content = <><p>Use your individual account to access the hospital workspace.</p>
+    content = <><p>Sign in to your patient or staff account.</p>
       <form onSubmit={submit(async fields => {
         const session = await api<{ role: Role }>('/session', 'POST', fields);
         clearRecords();
         setRole(session.role);
         setView('home');
       })}>
-        <Field name="email" label="Email address" type="email" maxLength={254} autoComplete="username" />
-        <Field name="password" label="Password" type="password" maxLength={128} autoComplete="current-password" />
-        <div className="actions"><button disabled={busy}>Sign in</button>
-          <button type="button" className="secondary" onClick={() => show('signup')} disabled={busy}>Patient signup</button></div>
+        <Field name="email" label="Email address" placeholder="you@example.com" type="email" maxLength={254} autoComplete="username" />
+        <PasswordField />
+        <button disabled={busy}>Sign in</button>
       </form></>;
   } else if (role === 'reception' && (view === 'register' || (view === 'edit' && patient))) {
     const editing = view === 'edit' && patient !== null;
@@ -227,6 +248,29 @@ function App() {
     <strong>Tena<span>Hub</span></strong></span>;
   const workspace = role === 'reception' ? 'Reception' : role === 'admin' ? 'Administration' : role === 'patient' ? 'Patient portal' : 'Workspace';
 
+  if (!role && view !== 'landing') {
+    const signup = view === 'signup';
+    return <main className="auth">
+      <div className="auth-card">
+        <div className="auth-art"><img src="/tenahub-care.jpg" alt="" /></div>
+        <section key={view} aria-labelledby="auth-title">
+          <a className="brand-home" href="/">{brand}</a>
+          <h1 id="auth-title">{title}</h1>
+          {error && <p className="error" role="alert">{error}</p>}
+          {notice && <p className="notice" role="status">{notice}</p>}
+          {content}
+          <div className="auth-switch">
+            {signup ? 'Already have an account?' : 'New to TenaHub?'}{' '}
+            <button type="button" disabled={busy} onClick={() => show(signup ? 'home' : 'signup')}>
+              {signup ? 'Sign in' : 'Create patient account'}
+            </button>
+          </div>
+        </section>
+      </div>
+      <footer>Academic prototype · Fictional records only</footer>
+    </main>;
+  }
+
   return <div className={role ? 'workspace-layout' : 'public-layout'}>
     {role ? <aside className="workspace-sidebar">
       <div className="sidebar-brand">{brand}<span className="workspace-name">{workspace}</span></div>
@@ -242,8 +286,8 @@ function App() {
     </aside> : <header className="site-header"><nav aria-label="Account navigation">
       <a className="brand-home" href="/" onClick={event => { event.preventDefault(); show('landing'); }}>{brand}</a>
       <div className="account-links">
-        <button className={view === 'home' ? 'selected' : ''} onClick={() => show('home')} disabled={busy}>Login</button>
-        <button className={view === 'signup' ? 'selected' : ''} onClick={() => show('signup')} disabled={busy}>Register</button>
+        <button onClick={() => show('home')} disabled={busy}>Login</button>
+        <button onClick={() => show('signup')} disabled={busy}>Register</button>
       </div>
     </nav></header>}
     {!role && view === 'landing' ? <main className="landing-main">
@@ -276,7 +320,7 @@ function App() {
         </div>
       </section>
       <footer>Academic prototype · Fictional records only</footer>
-    </main> : <main className={role ? 'workspace-main' : 'account-main'}>
+    </main> : <main className="workspace-main">
       <h1>{title}</h1>
       <section className="content-panel" aria-label={title}>
         {error && <p className="error" role="alert">{error}</p>}
