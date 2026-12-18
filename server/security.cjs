@@ -27,7 +27,38 @@ function patientFields(body, today = new Date().toISOString().slice(0, 10)) {
       date.toISOString().slice(0, 10) !== birthDate || birthDate > today || birthDate.startsWith('0000')) {
     throw new HttpError(400, 'Enter a valid date of birth.');
   }
-  return { fullName, phone, birthDate };
+  const fields = { fullName, phone, birthDate };
+  if (body.gender !== undefined) {
+    if (!['', 'Female', 'Male', 'Other'].includes(body.gender)) throw new HttpError(400, 'Choose a listed gender.');
+    fields.gender = body.gender;
+  }
+  if (body.photo !== undefined) {
+    const photo = body.photo;
+    if (photo !== '') {
+      const prefix = 'data:image/jpeg;base64,';
+      if (typeof photo !== 'string' || photo.length > 100000 || !photo.startsWith(prefix)) {
+        throw new HttpError(400, 'Choose a smaller profile picture.');
+      }
+      const data = photo.slice(prefix.length);
+      const bytes = Buffer.from(data, 'base64');
+      if (bytes.toString('base64') !== data || bytes.length < 100 || bytes.readUInt16BE(0) !== 0xffd8 ||
+          bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) throw new HttpError(400, 'Invalid profile picture.');
+      // Canvas produces a square JPEG. Check its frame size before storing.
+      let valid = false;
+      for (let i = 2; i + 9 < bytes.length && bytes[i] === 255; ) {
+        const marker = bytes[i+1];
+        if (marker === 0xda) break;
+        if (marker === 0xc0 || marker === 0xc2) {
+          valid = bytes.readUInt16BE(i+5) === 256 && bytes.readUInt16BE(i+7) === 256;
+          break;
+        }
+        i += 2 + bytes.readUInt16BE(i+2);
+      }
+      if (!valid) throw new HttpError(400, 'Invalid photo dimensions.');
+    }
+    fields.photo = photo;
+  }
+  return fields;
 }
 
 function credentials(body, signup = false) {

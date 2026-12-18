@@ -1,6 +1,6 @@
 # Sprint 1 · Access and registration
 
-The Class D final SRS and Agile plan define US-01 through US-05 (21 estimated story points over two weeks). The proposal establishes the outpatient registration context. The repository currently has no application acceptance evidence.
+The Class D final SRS and Agile plan define US-01 through US-05 (21 estimated story points over two weeks). The proposal establishes the outpatient registration context. See [test evidence](sprint-1-review.md) for the initial implementation.
 
 | Story | SRS | Acceptance evidence to collect |
 | --- | --- | --- |
@@ -25,8 +25,8 @@ These decisions resolve SRS A-01 and A-04 for this increment. The acceptance bas
 
 | Role | Allowed in Sprint 1 |
 | --- | --- |
-| Patient | Self-register, sign in/out and view only the profile linked to the authenticated account. |
-| Reception | Sign in/out, register patients, search by exact ID or by name, view basic profiles and correct full name, phone and birth date. Search results show patient ID and full name. Open the permitted record to see the other fields. |
+| Patient | Self-register, sign in/out and view the linked profile. The profile extension allows phone, gender and photo changes only on that linked record. |
+| Reception | Sign in/out, register patients, search by exact ID or by name, view basic profiles and correct full name, phone and birth date, and manage optional gender and photo. Search results show patient ID and full name. Open the permitted record to see the other fields. |
 | Hospital administrator | Sign in/out and read restricted audit events. No patient search or profile updates through the administrator role. |
 | Other staff | Active provisioned accounts can sign in/out. No Sprint 1 patient-record or audit permissions. |
 
