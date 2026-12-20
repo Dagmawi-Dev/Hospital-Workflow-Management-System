@@ -1,3 +1,4 @@
+import { Appointments } from './Appointments';
 import { Avatar, PortraitFields } from './Portrait';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -8,7 +9,7 @@ type Role = 'patient' | 'reception' | 'admin' | string;
 type PatientSummary = { patientId: string; fullName: string };
 type Patient = PatientSummary & { phone: string; birthDate: string; gender?: string; photo?: string };
 type Audit = { actor: string | null; action: string; target: string | null; timestamp: string; outcome: string };
-type View = 'landing' | 'home' | 'signup' | 'register' | 'profile' | 'edit';
+type View = 'landing' | 'home' | 'signup' | 'register' | 'profile' | 'edit' | 'doctors' | 'appointments' | 'notifications';
 
 class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -251,6 +252,9 @@ function App() {
         <div className="actions"><button disabled={busy}>{editing ? 'Save changes' : 'Save registration'}</button>
           <button type="button" className="secondary" disabled={busy} onClick={() => show(editing ? 'profile' : 'home')}>Cancel</button></div>
       </form></>;
+  } else if (role && ['doctors','appointments','notifications'].includes(view)) {
+    title = view === 'doctors' ? 'Doctor directory' : view === 'appointments' ? 'Appointments' : 'Appointment notifications';
+    content = <Appointments key={view + role + (patient?.patientId ?? '')} role={role} api={api} selected={patient} view={view as 'doctors' | 'appointments' | 'notifications'} onSessionExpired={() => { clearRecords(); setRole(null); setView('home'); setError('Sign in to continue.'); }} />;
   } else if (role === 'patient' || (role === 'reception' && view === 'profile' && patient)) {
     title = role === 'patient' ? 'Your patient profile' : 'Patient profile';
     content = patient ? <>
@@ -341,11 +345,16 @@ function App() {
       <div className="sidebar-brand">{brand}<span className="workspace-name">{workspace}</span></div>
       <nav className="sidebar-nav" aria-label="Workspace navigation">
         {role === 'reception' && <>
-          <button className="nav-item" aria-current={view !== 'register' ? 'page' : undefined} disabled={busy} onClick={() => show('home')}>Patient directory</button>
+          <button className="nav-item" aria-current={['home','profile','edit'].includes(view) ? 'page' : undefined} disabled={busy} onClick={() => show('home')}>Patient directory</button>
           <button className="nav-item" aria-current={view === 'register' ? 'page' : undefined} disabled={busy} onClick={() => show('register')}>New registration</button>
         </>}
-        {role === 'patient' && <span className="nav-item" aria-current="page">My profile</span>}
-        {role === 'admin' && <span className="nav-item" aria-current="page">Audit history</span>}
+        {role === 'patient' && <button className="nav-item" aria-current={view === 'home' || view === 'edit' ? 'page' : undefined} onClick={() => show('home')}>My profile</button>}
+        {role === 'admin' && <button className="nav-item" aria-current={view === 'home' ? 'page' : undefined} onClick={() => show('home')}>Audit history</button>}
+        {['patient','reception','admin'].includes(role) && <>
+          <button className="nav-item" aria-current={view === 'doctors' ? 'page' : undefined} onClick={() => show('doctors')}>Doctors</button>
+          <button className="nav-item" aria-current={view === 'appointments' ? 'page' : undefined} onClick={() => show('appointments')}>Appointments</button>
+          {role === 'patient' && <button className="nav-item" aria-current={view === 'notifications' ? 'page' : undefined} onClick={() => show('notifications')}>Notifications</button>}
+        </>}
       </nav>
       <button className="secondary sign-out" onClick={signOut} disabled={busy}>Sign out</button>
     </aside> : <header className="site-header"><nav aria-label="Account navigation">

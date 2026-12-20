@@ -2,7 +2,6 @@ const { randomUUID } = require('node:crypto');
 const { digest } = require('./security.cjs');
 
 const patientFields = { _id: 0, patientId: 1, fullName: 1, phone: 1, birthDate: 1, gender: 1, photo: 1 };
-
 function lookupFields(fields) {
   const nameKey = fields.fullName.normalize('NFKC').toLowerCase();
   return { ...fields, nameKey, identityKey: digest(JSON.stringify([nameKey, fields.phone, fields.birthDate])) };
@@ -15,6 +14,7 @@ function createStore(client, db) {
   const audit = db.collection('audit');
   const transact = callback => client.withSession(session => session.withTransaction(() => callback(session)));
 
+  const sprint2 = require('./appointments.cjs').createAppointmentStore(db, transact);
   return {
     ping() {
       return db.command({ ping: 1 });
@@ -30,6 +30,7 @@ function createStore(client, db) {
         sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
         audit.createIndex({ timestamp: -1 }),
       ]);
+      await sprint2.initAppointments();
     },
     account(email) {
       return accounts.findOne({ email });
@@ -99,6 +100,8 @@ function createStore(client, db) {
       return audit.find({}, { projection: { _id: 0, actor: 1, action: 1, target: 1, timestamp: 1, outcome: 1 } })
         .sort({ timestamp: -1 }).limit(100).toArray();
     },
+
+    ...sprint2,
   };
 }
 

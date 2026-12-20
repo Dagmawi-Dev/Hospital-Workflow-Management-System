@@ -1,10 +1,26 @@
 const express = require('express');
 const { randomBytes } = require('node:crypto');
-const { HttpError, requiredText, patientFields, credentials, hashPassword, verifyPassword, digest } = require('./security.cjs');
+const {
+  HttpError,
+  requiredText,
+  patientFields,
+  only,
+  instant,
+  appointmentFields,
+  optionalText,
+  doctorFields,
+  credentials,
+  hashPassword,
+  verifyPassword,
+  digest,
+} = require('./security.cjs');
 
 const sessionCookie = 'hwms_session';
 const lifetime = 8 * 60 * 60 * 1000;
 const patientIdPattern = /^P-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const doctorIdPattern = /^D-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const appointmentIdPattern = /^A-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const notificationIdPattern = /^N-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 function createApp(store, { secure = true } = {}) {
   const app = express();
@@ -26,16 +42,26 @@ function createApp(store, { secure = true } = {}) {
   const event = (action, outcome, actor = null, target = null) => ({ action, outcome, actor, target, timestamp: new Date() });
   const token = req => req.get('cookie')?.match(/(?:^|;\s*)hwms_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 
-  async function access(req, role, change) {
+  async function recordDeniedEvent(action, actor = null, target = null) {
+    try {
+      await store.event(event(action, 'denied', actor, target));
+    } catch {
+      console.error('Could not persist denied change audit event');
+    }
+  }
+
+  async function access(req, roles, change) {
     const session = token(req);
     const actor = session ? await store.session(digest(session)) : null;
-    if (!actor || (role && actor.role !== role)) {
+    const allowedRoles = Array.isArray(roles) ? roles : roles ? [roles] : null;
+    if (!actor || (allowedRoles && !allowedRoles.includes(actor.role))) {
       if (change) {
-        try {
-          await store.event(event(change, 'denied', actor?._id, patientIdPattern.test(req.params.patientId) ? req.params.patientId : null));
-        } catch {
-          console.error('Could not persist denied change audit event');
-        }
+        const target = patientIdPattern.test(req.params.patientId)
+          ? req.params.patientId
+          : appointmentIdPattern.test(req.params.appointmentId)
+            ? req.params.appointmentId
+            : null;
+        await recordDeniedEvent(change, actor?._id ?? null, target);
       }
       throw new HttpError(actor ? 403 : 401, actor ? 'Access denied.' : 'Sign in to continue.');
     }
@@ -52,13 +78,13 @@ function createApp(store, { secure = true } = {}) {
     try {
       details = credentials(input(req));
     } catch (error) {
-      await store.event(event('sign-in', 'denied'));
+      await recordDeniedEvent('sign-in');
       throw error;
     }
     const account = await store.account(details.email);
     const passwordMatches = await verifyPassword(details.password, account?.passwordHash);
     if (!account?.active || !passwordMatches) {
-      await store.event(event('sign-in', 'denied', account?._id));
+      await recordDeniedEvent('sign-in', account?._id ?? null);
       throw new HttpError(401, 'Email or password is incorrect.');
     }
     const previousToken = token(req);
@@ -105,7 +131,7 @@ function createApp(store, { secure = true } = {}) {
     const actor = await access(req, 'patient', 'self-update');
     const body = input(req);
     if (Object.keys(body).some(key => !['phone', 'gender', 'photo'].includes(key))) {
-      await store.event(event('self-update', 'denied', actor._id));
+      await recordDeniedEvent('self-update', actor._id);
       throw new HttpError(400, 'Only phone, gender and photo can be changed here.');
     }
     const current = await store.patient({ accountId: actor._id });
@@ -133,6 +159,7 @@ function createApp(store, { secure = true } = {}) {
 
   app.get('/api/patients/:patientId', async (req, res) => {
     await access(req, 'reception');
+    if (!patientIdPattern.test(req.params.patientId)) throw new HttpError(404, 'Patient profile was not found.');
     const patient = await store.patient({ patientId: req.params.patientId });
     if (!patient) throw new HttpError(404, 'Patient profile was not found.');
     res.json(patient);
@@ -144,7 +171,7 @@ function createApp(store, { secure = true } = {}) {
     if (!patientIdPattern.test(patientId)) throw new HttpError(404, 'Patient profile was not found.');
     const body = input(req);
     if (Object.keys(body).some(key => !['fullName', 'phone', 'birthDate', 'photo', 'gender'].includes(key))) {
-      await store.event(event('patient-update', 'denied', actor._id, req.params.patientId));
+      await recordDeniedEvent('patient-update', actor._id, patientId);
       throw new HttpError(400, 'Only basic profile details can be corrected.');
     }
     const patient = await store.update(patientId, patientFields(body), event('patient-update', 'permitted', actor._id, patientId));
@@ -155,6 +182,119 @@ function createApp(store, { secure = true } = {}) {
   app.get('/api/audit', async (req, res) => {
     await access(req, 'admin');
     res.json(await store.audit());
+  });
+
+  // Sprint 2: administrative publishing, reservation and status transitions.
+  const slotIdPattern = /^S-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  const statusValues = ['pending','approved','rejected','cancelled','expired'];
+  const directoryRoles = ['patient','reception','admin'];
+  function validId(value, pattern) {
+    if (typeof value !== 'string' || !pattern.test(value)) throw new HttpError(404, 'Record was not found.');
+    return value;
+  }
+  const cursor = (req, pattern) => req.query.cursor === undefined ? undefined : validId(req.query.cursor, pattern);
+  const doctorId = req => validId(req.params.doctorId, doctorIdPattern);
+  const appointmentId = req => validId(req.params.appointmentId, appointmentIdPattern);
+  function found(value) { if (!value) throw new HttpError(404, 'Record was not found.'); return value; }
+  async function ownPatient(actor) { return found(await store.patient({ accountId: actor._id })); }
+  async function selectedPatient(value) { return found(await store.patient({ patientId: validId(value, patientIdPattern) })); }
+
+  app.post('/api/doctors', async (req,res) => {
+    const actor = await access(req,'admin','doctor-registration');
+    res.status(201).json(await store.createDoctor(doctorFields(input(req)),event('doctor-registration','permitted',actor._id)));
+  });
+  app.patch('/api/doctors/:doctorId', async (req,res) => {
+    const actor = await access(req,'admin','doctor-update');
+    res.json(found(await store.updateDoctor(doctorId(req),doctorFields(input(req),true),event('doctor-update','permitted',actor._id))));
+  });
+  app.get('/api/doctors', async (req,res) => {
+    const actor = await access(req,directoryRoles);
+    res.json(await store.listDoctors({ specialty: optionalText(req.query.specialty,'specialty',80),
+      search: optionalText(req.query.q,'search',120), cursor: cursor(req,doctorIdPattern), admin: actor.role === 'admin' }));
+  });
+  app.post('/api/doctors/:doctorId/slots', async (req,res) => {
+    const actor = await access(req,'admin','slot-publish');
+    only(input(req),['startAt']);
+    res.status(201).json(found(await store.createSlot(doctorId(req),instant(req.body.startAt),actor._id)));
+  });
+  app.patch('/api/doctors/:doctorId/slots/:slotId', async (req,res) => {
+    const actor = await access(req,'admin','slot-update');
+    only(input(req),['published']);
+    if (typeof req.body.published !== 'boolean') throw new HttpError(400,'Choose a publication state.');
+    res.json(found(await store.updateSlot(doctorId(req),validId(req.params.slotId,slotIdPattern),req.body.published,actor._id)));
+  });
+  app.get('/api/doctors/:doctorId/slots', async (req,res) => {
+    const actor = await access(req,directoryRoles);
+    const from = req.query.from === undefined ? new Date() : instant(req.query.from);
+    const to = req.query.to === undefined ? new Date(+from + 7 * 86400000) : instant(req.query.to);
+    if (to <= from || +to - +from > 31 * 86400000) throw new HttpError(400,'Choose a range of at most 31 days.');
+    res.json(found(await store.listSlots(doctorId(req),from,to,actor.role === 'admin',cursor(req,slotIdPattern))));
+  });
+  app.post('/api/appointments', async (req,res) => {
+    const actor = await access(req,['patient','reception'],'appointment-booking');
+    const body = input(req);
+    const fields = appointmentFields(body);
+    validId(fields.doctorId,doctorIdPattern); validId(fields.slotId,slotIdPattern);
+    if (actor.role === 'patient' && ('patientId' in body || fields.channel !== 'online') ||
+        actor.role === 'reception' && fields.channel === 'online') {
+      await recordDeniedEvent('appointment-booking',actor._id);
+      throw new HttpError(403,'Invalid booking identity or channel.');
+    }
+    const patient = actor.role === 'patient' ? await ownPatient(actor) : await selectedPatient(body.patientId);
+    try {
+      res.status(201).json(await store.bookAppointment({ patientId: patient.patientId, fields, actorId: actor._id }));
+    } catch (error) {
+      if (error.status === 409) await recordDeniedEvent('appointment-booking',actor._id,fields.doctorId);
+      throw error;
+    }
+  });
+  app.get('/api/me/appointments', async (req,res) => {
+    const actor = await access(req,'patient');
+    res.json(await store.listAppointments({ patientId: (await ownPatient(actor)).patientId },cursor(req,appointmentIdPattern),false));
+  });
+  app.get('/api/patients/:patientId/appointments', async (req,res) => {
+    await access(req,'reception');
+    res.json(await store.listAppointments({ patientId: (await selectedPatient(req.params.patientId)).patientId },cursor(req,appointmentIdPattern),true));
+  });
+  app.get('/api/appointments', async (req,res) => {
+    await access(req,'admin');
+    const filter = {};
+    if (req.query.status !== undefined) {
+      if (!statusValues.includes(req.query.status)) throw new HttpError(400,'Invalid appointment status.');
+      filter.status = req.query.status;
+    }
+    res.json(await store.listAppointments(filter,cursor(req,appointmentIdPattern),true));
+  });
+  app.patch('/api/appointments/:appointmentId/decision', async (req,res) => {
+    const actor = await access(req,'admin','appointment-decision');
+    only(input(req),['decision']);
+    if (!['approved','rejected'].includes(req.body.decision)) throw new HttpError(400,'Choose approved or rejected.');
+    try {
+      res.json(found(await store.updateAppointmentStatus({ appointmentId: appointmentId(req),actorId: actor._id,actorRole: actor.role,status: req.body.decision })));
+    } catch (error) {
+      if ([403,409].includes(error.status)) await recordDeniedEvent('appointment-decision',actor._id,req.params.appointmentId);
+      throw error;
+    }
+  });
+  app.post('/api/appointments/:appointmentId/cancel', async (req,res) => {
+    const actor = await access(req,directoryRoles,'appointment-cancellation');
+    only(input(req),actor.role === 'reception' ? ['patientId'] : []);
+    const patientId = actor.role === 'patient' ? (await ownPatient(actor)).patientId : actor.role === 'reception' ? (await selectedPatient(req.body.patientId)).patientId : undefined;
+    try {
+      res.json(found(await store.updateAppointmentStatus({ appointmentId: appointmentId(req),actorId: actor._id,actorRole: actor.role,status:'cancelled',patientId })));
+    } catch (error) {
+      if ([403,404,409].includes(error.status)) await recordDeniedEvent('appointment-cancellation',actor._id,req.params.appointmentId);
+      throw error;
+    }
+  });
+  app.post('/api/appointments/expire', async (req,res) => {
+    const actor = await access(req,'admin','appointment-expiry');
+    only(input(req),[]);
+    res.json(await store.expireAppointments(actor._id));
+  });
+  app.get('/api/me/appointment-notifications', async (req,res) => {
+    const actor = await access(req,'patient');
+    res.json(await store.listNotifications((await ownPatient(actor)).patientId,cursor(req,notificationIdPattern)));
   });
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Endpoint was not found.' }));

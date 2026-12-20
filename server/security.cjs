@@ -17,6 +17,11 @@ function requiredText(value, label, max) {
   return value.trim();
 }
 
+function optionalText(value, label, max) {
+  if (value === undefined || value === null || value === '') return undefined;
+  return requiredText(value, label, max);
+}
+
 function patientFields(body, today = new Date().toISOString().slice(0, 10)) {
   const fullName = requiredText(body.fullName, 'full name', 120).replace(/\s+/gu, ' ');
   const phone = requiredText(body.phone, 'phone number', 40).replace(/[ ().-]/g, '');
@@ -61,6 +66,56 @@ function patientFields(body, today = new Date().toISOString().slice(0, 10)) {
   return fields;
 }
 
+function calendarDate(value, label = 'date') {
+  const raw = requiredText(value, label, 10);
+  const parsed = new Date(`${raw}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(parsed.valueOf()) ||
+      parsed.toISOString().slice(0, 10) !== raw || raw.startsWith('0000')) {
+    throw new HttpError(400, `Enter a valid ${label}.`);
+  }
+  return raw;
+}
+
+function only(body, keys) {
+  if (Array.isArray(body) || Object.keys(body).some(k => !keys.includes(k))) throw new HttpError(400, 'Unexpected fields.');
+}
+
+function instant(value, label = 'date and time') {
+  const raw = requiredText(value, label, 35);
+  const match = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,3}))?)?(Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/.exec(raw);
+  if (!match) throw new HttpError(400, 'Provide an ISO date and time with timezone.');
+  calendarDate(match[1], label);
+  const parsed = new Date(raw);
+  if (!Number.isFinite(+parsed)) throw new HttpError(400, 'Invalid date and time.');
+  return parsed;
+}
+
+function doctorFields(body, partial = false) {
+  only(body, ['fullName', 'specialty', 'accountId', 'experience', 'fees']);
+  const fields = {};
+  for (const [key, max] of [['fullName', 120], ['specialty', 80]]) {
+    if (!partial || key in body) fields[key] = requiredText(body[key], key, max).replace(/\s+/gu, ' ');
+  }
+  for (const [key, max] of [['experience', 70], ['fees', 100000]]) {
+    if (key in body) {
+      if (typeof body[key] !== 'number' || !Number.isFinite(body[key]) || body[key] < 0 || body[key] > max)
+        throw new HttpError(400, 'Invalid ' + key + '.');
+      fields[key] = body[key];
+    }
+  }
+  if ('accountId' in body) fields.accountId = body.accountId === null ? null : requiredText(body.accountId, 'account ID', 64);
+  if (!Object.keys(fields).length) throw new HttpError(400, 'No changes supplied.');
+  return fields;
+}
+
+function appointmentFields(body) {
+  only(body, ['doctorId', 'slotId', 'channel', 'patientId']);
+  const doctorId = requiredText(body.doctorId, 'doctor ID', 64);
+  const slotId = requiredText(body.slotId, 'slot ID', 64);
+  if (!['online', 'phone', 'walk-in'].includes(body.channel)) throw new HttpError(400, 'Invalid booking channel.');
+  return { doctorId, slotId, channel: body.channel };
+}
+
 function credentials(body, signup = false) {
   const email = requiredText(body.email, 'email', 254).toLowerCase();
   const password = body.password;
@@ -87,4 +142,18 @@ function digest(value) {
   return createHash('sha256').update(value).digest('hex');
 }
 
-module.exports = { HttpError, requiredText, patientFields, credentials, hashPassword, verifyPassword, digest };
+module.exports = {
+  HttpError,
+  requiredText,
+  optionalText,
+  patientFields,
+  calendarDate,
+  appointmentFields,
+  only,
+  instant,
+  doctorFields,
+  credentials,
+  hashPassword,
+  verifyPassword,
+  digest,
+};
