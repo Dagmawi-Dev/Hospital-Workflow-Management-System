@@ -16,6 +16,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Report dependency audit (release review required)
+        run: |
+          npm audit --json > /tmp/hwms-audit.json || true
+          node -e 'const r=require("/tmp/hwms-audit.json"); console.log(JSON.stringify({summary:r.metadata?.vulnerabilities,error:r.error,vulnerabilities:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,via:v.via,fixAvailable:v.fixAvailable}))},null,2))'
       - name: Start isolated MongoDB replica set
         run: |
           docker run -d --name hwms-ci-db -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all

@@ -218,3 +218,60 @@ test('Sprint 2 actual MongoDB replica-set concurrency and workflows', {skip:!uri
   t.after(async()=>{await db.dropDatabase();await client.close();});
   await scenario(t,db,fn=>client.withSession(session=>session.withTransaction(()=>fn(session))));
 });
+
+test('Sprint 2 full store authentication, registration, booking and status history', {skip:!uri}, async t => {
+  assert.match(uri,/^mongodb:\/\/(?:127\.0\.0\.1|localhost):\d+\/(?:\?[^\s]*)?$/);
+  const {createStore}=require('../server/store.cjs');
+  const {hashPassword}=require('../server/security.cjs');
+  const client=new MongoClient(uri,{serverSelectionTimeoutMS:5000});
+  await client.connect();
+  const db=client.db('hwms_test_'+randomUUID().replaceAll('-',''));
+  let server;
+  t.after(async()=>{
+    if(server) { server.closeAllConnections(); await new Promise(resolve=>server.close(resolve)); }
+    await db.dropDatabase(); await client.close();
+  });
+  const store=createStore(client,db); await store.init();
+  const password='Isolated fixture '+randomUUID();
+  const hash=await hashPassword(password);
+  await db.collection('accounts').insertMany(['admin','reception'].map(role=>({_id:randomUUID(),email:role+'@example.test',role,active:true,passwordHash:hash})));
+  server=createApp(store,{secure:false}).listen(0,'127.0.0.1');await once(server,'listening');
+  const cookies={};
+  const request=async (role,path,method='GET',body,expected=200)=>{
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api'+path,{method,headers:{
+      ...(cookies[role]?{cookie:cookies[role]}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})
+    },body:body===undefined?undefined:JSON.stringify(body)});
+    const data=response.status===204?null:await response.json();
+    assert.equal(response.status,expected,JSON.stringify(data));
+    const cookie=response.headers.get('set-cookie');if(cookie)cookies[role]=cookie.split(';')[0];
+    return data;
+  };
+  for(const role of ['admin','reception']) await request(role,'/session','POST',{email:role+'@example.test',password});
+  await request('patient','/signup','POST',{fullName:'CI Patient',phone:'0911000001',birthDate:'2000-01-01',email:'patient@example.test',password},201);
+  await request('patient','/session','POST',{email:'patient@example.test',password});
+  const own=await request('patient','/me/patient');
+  assert.equal(own.fullName,'CI Patient');
+  const assisted=await request('reception','/patients','POST',{fullName:'CI Assisted',phone:'0911000002',birthDate:'2001-02-03'},201);
+  const found=await request('reception','/patients?q='+assisted.patientId);
+  assert.equal(found[0].patientId,assisted.patientId);
+  const doctor=await request('admin','/doctors','POST',{fullName:'CI Doctor',specialty:'General'},201);
+  const start=Math.ceil((Date.now()+86400000)/1800000)*1800000;
+  const path='/doctors/'+doctor.doctorId+'/slots';
+  const slot=await request('admin',path,'POST',{startAt:new Date(start).toISOString()},201);
+  const next=await request('admin',path,'POST',{startAt:new Date(start+1800000).toISOString()},201);
+  const directory=await request('patient','/doctors');
+  assert.equal(directory.items[0].doctorId,doctor.doctorId);
+  const booked=await request('patient','/appointments','POST',{doctorId:doctor.doctorId,slotId:slot.slotId,channel:'online'},201);
+  const phone=await request('reception','/appointments','POST',{doctorId:doctor.doctorId,slotId:next.slotId,channel:'phone',patientId:assisted.patientId},201);
+  await request('reception','/appointments/'+booked.appointmentId+'/decision','PATCH',{decision:'approved'},403);
+  await request('admin','/appointments/'+booked.appointmentId+'/decision','PATCH',{decision:'approved'});
+  await request('admin','/appointments/'+phone.appointmentId+'/decision','PATCH',{decision:'rejected'});
+  const history=await request('patient','/me/appointments');
+  assert.equal(history.items.length,1);assert.equal(history.items[0].status,'approved');
+  assert.equal(history.items[0].patientId,own.patientId);
+  assert.equal((await request('patient','/me/appointment-notifications')).items.length,2);
+  assert.equal((await request('reception','/patients/'+assisted.patientId+'/appointments')).items[0].status,'rejected');
+  await request('patient','/appointments/'+booked.appointmentId+'/cancel','POST',{});
+  await request('patient','/logout','POST',{},204);
+  await request('patient','/me/appointments','GET',undefined,401);
+});
