@@ -1,1 +1,0 @@
-// Compatibility entry point for existing Sprint 1 route files.\nmodule.exports = require('./handler.js');\n
