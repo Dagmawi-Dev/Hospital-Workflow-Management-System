@@ -1,3 +1,4 @@
+import { Landing } from './Landing';
 import { Appointments } from './Appointments';
 import { Avatar, PortraitFields } from './Portrait';
 import { useEffect, useState } from 'react';
@@ -340,8 +341,10 @@ function App() {
     </main>;
   }
 
-  return <div className={role ? 'workspace-layout' : 'public-layout'}>
-    {role ? <aside className="workspace-sidebar">
+  if (!role) return <Landing brand={brand} onSignIn={() => show('home')} onRegister={() => show('signup')} />;
+
+  return <div className="workspace-layout">
+    <aside className="workspace-sidebar">
       <div className="sidebar-brand">{brand}<span className="workspace-name">{workspace}</span></div>
       <nav className="sidebar-nav" aria-label="Workspace navigation">
         {role === 'reception' && <>
@@ -357,50 +360,15 @@ function App() {
         </>}
       </nav>
       <button className="secondary sign-out" onClick={signOut} disabled={busy}>Sign out</button>
-    </aside> : <header className="site-header"><nav aria-label="Account navigation">
-      <a className="brand-home" href="/" onClick={event => { event.preventDefault(); show('landing'); }}>{brand}</a>
-      <div className="account-links">
-        <button onClick={() => show('home')} disabled={busy}>Login</button>
-        <button onClick={() => show('signup')} disabled={busy}>Register</button>
-      </div>
-    </nav></header>}
-    {!role && view === 'landing' ? <main className="landing-main">
-      <section className="landing-hero" aria-labelledby="landing-title">
-        <div className="hero-copy">
-          <h1 id="landing-title">Manage patient records in one place.</h1>
-          <p>Register with TenaHub to view your patient profile, or sign in as staff to help patients at reception.</p>
-          <div className="actions">
-            <button onClick={() => show('home')}>Sign in</button>
-            <button className="secondary" onClick={() => show('signup')}>Create patient account</button>
-          </div>
-          <div className="hero-pulse" aria-hidden="true">
-            <svg viewBox="0 0 400 54" focusable="false">
-              <path className="pulse-guide" d="M0 28H400" />
-              <path className="pulse-track" pathLength="100"
-                d="M0 28H40L54 13 67 39 82 28H121L134 28 150 7 165 49 181 28H230L244 18 255 33 270 28H314L328 9 342 45 356 28H400" />
-            </svg>
-          </div>
-        </div>
-        <div className="hero-visual" aria-label="Example of the reception workspace using fictional data">
-          <div className="hero-window">
-            <div className="hero-window-bar"><img src="/favicon.svg" alt="" width="27" height="27" /><strong>Reception workspace</strong></div>
-            <div className="hero-window-body">
-              <strong>Patient directory</strong>
-              <div className="hero-search">Search by patient ID or name</div>
-              <div className="hero-record"><span className="hero-initials" aria-hidden="true">SD</span>
-                <span><strong>Samira Demo</strong><small>Patient ID · P-1001</small></span></div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main> : <main className="workspace-main">
+    </aside>
+    <main className="workspace-main">
       <h1>{title}</h1>
       <section className="content-panel" aria-label={title}>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         {content}
       </section>
-    </main>}
+    </main>
   </div>;
 }
 
