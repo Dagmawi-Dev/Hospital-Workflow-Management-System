@@ -65,7 +65,11 @@ export function Landing({ brand, onSignIn, onRegister }: Props) {
           </div>
           <div className="th-hero-art">
             <div className="th-image-shell">
-              <img src="/tenahub-care.jpg" width="1254" height="1254" alt="Illustration of a healthcare professional welcoming a patient in Addis Ababa" fetchPriority="high"/>
+              <div className="th-care-scene" role="img" aria-label="Sculptural blue appointment calendar with a stethoscope and medical cross">
+  <div className="th-plinth"/><div className="th-calendar"><div className="th-calendar-top"><i/><i/></div><div className="th-calendar-grid">{Array.from({length:12},(_,i)=><span key={i} className={i===6?'chosen':''}>{i===6?<Icon name="check" size={22}/>:null}</span>)}</div></div>
+  <svg className="th-stethoscope" viewBox="0 0 260 210" fill="none" aria-hidden="true"><path d="M42 23v42c0 42 75 42 75 0V23M79 96v36c0 61 118 61 118 0v-19" stroke="#203d69" strokeWidth="15" strokeLinecap="round"/><path d="M42 23v42c0 42 75 42 75 0V23M79 96v36c0 61 118 61 118 0v-19" stroke="#779bd1" strokeWidth="7" strokeLinecap="round"/><path d="M42 23h12m51 0h12" stroke="#eaf2ff" strokeWidth="18" strokeLinecap="round"/><circle cx="197" cy="104" r="23" fill="#c5d7ef" stroke="#587cad" strokeWidth="7"/><circle cx="197" cy="104" r="13" fill="#f4f8ff"/></svg>
+  <div className="th-med-cross"><span>+</span></div>
+</div>
             </div>
             <div className="th-float th-float-top"><span className="th-float-icon"><Icon name="calendar"/></span><div><strong>Find a time that works</strong><small>Doctor availability</small></div></div>
             <div className="th-float th-float-bottom"><span className="th-float-icon th-green"><Icon name="check"/></span><div><strong>Follow your appointment</strong><small>Updates in your patient portal</small></div></div>

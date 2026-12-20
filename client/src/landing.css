@@ -155,3 +155,28 @@
   .th-actions button { width: 100%; }
   .th-pending { display: none; }
 }
+
+/* Sculptural appointment artwork, built with lightweight CSS and vector shapes. */
+.th-image-shell { border-radius: 28px; background: #dce8f7; }
+.th-care-scene { position:relative; aspect-ratio:1; overflow:hidden; isolation:isolate; perspective:850px; background:radial-gradient(ellipse at 35% 20%,#f5f9ff,#d5e4f7 72%); }
+.th-plinth { position:absolute; width:78%; height:23%; left:11%; bottom:10%; border-radius:50%; background:linear-gradient(155deg,#f9fcff,#b6cce9); box-shadow:0 18px 0 #a6bfdf,0 30px 28px #365b8c30; transform:rotate(-8deg); }
+.th-calendar { position:absolute; width:49%; height:53%; left:23%; top:15%; border-radius:10%; background:#f8fbff; transform:rotateY(-19deg) rotateZ(-10deg); box-shadow:12px 13px 0 #a9c1e2,22px 28px 30px #31578338; transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+.th-calendar-top { height:26%; background:linear-gradient(140deg,#7197d9,#315eaa); border-radius:16px 16px 0 0; display:flex; justify-content:space-around; }
+.th-calendar-top i { width:9%; height:70%; border-radius:20px; background:linear-gradient(90deg,#a7bbd5,#fff); transform:translateY(-40%); box-shadow:3px 3px 5px #173e7750; }
+.th-calendar-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:9%; padding:10%; height:70%; }
+.th-calendar-grid span { display:grid; place-items:center; border-radius:24%; background:#e2ebf8; min-width:0; }
+.th-calendar-grid .chosen { background:#315eaa; color:white; box-shadow:0 4px 0 #23447d; }
+.th-calendar-grid svg { width:80%; height:80%; }
+.th-stethoscope { position:absolute; width:58%; bottom:8%; right:5%; transform:rotate(-15deg); filter:drop-shadow(5px 10px 5px #28496d38); transition:transform .45s ease; }
+.th-med-cross { position:absolute; right:13%; top:13%; width:15%; aspect-ratio:1; display:grid; place-items:center; border-radius:25%; background:#eaf4ef; color:#327a69; transform:rotate(12deg); box-shadow:6px 7px 0 #a7cfc2,10px 14px 20px #28496d24; }
+.th-med-cross span { font-size:clamp(24px,5vw,64px); font-weight:700; line-height:1; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+ .th-feature,.th-role,.th-float { transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease; }
+ .th-feature:hover,.th-role:hover { transform:translateY(-5px); border-color:#adc4e6; box-shadow:0 14px 30px #234da812; }
+ .th-float:hover { transform:translateY(-4px); }
+ .th-hero-art:hover .th-calendar { transform:rotateY(-8deg) rotateZ(-6deg) translateY(-8px); }
+ .th-hero-art:hover .th-stethoscope { transform:rotate(-9deg) translateY(-4px); }
+ .th-landing .th-button svg { transition:transform .2s ease; }
+ .th-landing .th-button:hover svg { transform:translateX(3px); }
+}
+@media (prefers-reduced-motion:reduce) { .th-landing *, .th-landing *::before,.th-landing *::after { animation:none!important; transition:none!important; } }
