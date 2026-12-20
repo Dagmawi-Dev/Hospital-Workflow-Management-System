@@ -26,16 +26,21 @@ function createApp(store, { secure = true } = {}) {
   const event = (action, outcome, actor = null, target = null) => ({ action, outcome, actor, target, timestamp: new Date() });
   const token = req => req.get('cookie')?.match(/(?:^|;\s*)hwms_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 
+  async function recordDeniedEvent(action, actor = null, target = null) {
+    try {
+      await store.event(event(action, 'denied', actor, target));
+    } catch {
+      console.error('Could not persist denied change audit event');
+    }
+  }
+
   async function access(req, role, change) {
     const session = token(req);
     const actor = session ? await store.session(digest(session)) : null;
     if (!actor || (role && actor.role !== role)) {
       if (change) {
-        try {
-          await store.event(event(change, 'denied', actor?._id, patientIdPattern.test(req.params.patientId) ? req.params.patientId : null));
-        } catch {
-          console.error('Could not persist denied change audit event');
-        }
+        const target = patientIdPattern.test(req.params.patientId) ? req.params.patientId : null;
+        await recordDeniedEvent(change, actor?._id ?? null, target);
       }
       throw new HttpError(actor ? 403 : 401, actor ? 'Access denied.' : 'Sign in to continue.');
     }
@@ -52,13 +57,13 @@ function createApp(store, { secure = true } = {}) {
     try {
       details = credentials(input(req));
     } catch (error) {
-      await store.event(event('sign-in', 'denied'));
+      await recordDeniedEvent('sign-in');
       throw error;
     }
     const account = await store.account(details.email);
     const passwordMatches = await verifyPassword(details.password, account?.passwordHash);
     if (!account?.active || !passwordMatches) {
-      await store.event(event('sign-in', 'denied', account?._id));
+      await recordDeniedEvent('sign-in', account?._id ?? null);
       throw new HttpError(401, 'Email or password is incorrect.');
     }
     const previousToken = token(req);
@@ -105,7 +110,7 @@ function createApp(store, { secure = true } = {}) {
     const actor = await access(req, 'patient', 'self-update');
     const body = input(req);
     if (Object.keys(body).some(key => !['phone', 'gender', 'photo'].includes(key))) {
-      await store.event(event('self-update', 'denied', actor._id));
+      await recordDeniedEvent('self-update', actor._id);
       throw new HttpError(400, 'Only phone, gender and photo can be changed here.');
     }
     const current = await store.patient({ accountId: actor._id });
@@ -133,6 +138,7 @@ function createApp(store, { secure = true } = {}) {
 
   app.get('/api/patients/:patientId', async (req, res) => {
     await access(req, 'reception');
+    if (!patientIdPattern.test(req.params.patientId)) throw new HttpError(404, 'Patient profile was not found.');
     const patient = await store.patient({ patientId: req.params.patientId });
     if (!patient) throw new HttpError(404, 'Patient profile was not found.');
     res.json(patient);
@@ -144,7 +150,7 @@ function createApp(store, { secure = true } = {}) {
     if (!patientIdPattern.test(patientId)) throw new HttpError(404, 'Patient profile was not found.');
     const body = input(req);
     if (Object.keys(body).some(key => !['fullName', 'phone', 'birthDate', 'photo', 'gender'].includes(key))) {
-      await store.event(event('patient-update', 'denied', actor._id, req.params.patientId));
+      await recordDeniedEvent('patient-update', actor._id, patientId);
       throw new HttpError(400, 'Only basic profile details can be corrected.');
     }
     const patient = await store.update(patientId, patientFields(body), event('patient-update', 'permitted', actor._id, patientId));
