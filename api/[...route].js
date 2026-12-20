@@ -27,7 +27,13 @@ module.exports = async (request, response) => {
   let app;
   try {
     app = await application;
-  } catch {
+  } catch (error) {
+    console.error('HWMS initialization failed', {
+      category: error?.name ?? 'Error',
+      code: typeof error?.code === 'number' ? error.code : undefined,
+      hasDatabaseConfig: Boolean(process.env.MONGODB_URI),
+      environment: process.env.VERCEL_ENV === 'production' ? 'production' : 'preview',
+    });
     response.setHeader('Cache-Control', 'no-store');
     return response.status(503).json({ error: 'The service is unavailable. Try again.' });
   }

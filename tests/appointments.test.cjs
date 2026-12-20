@@ -81,8 +81,26 @@ function memoryDb() {
   return {db,transact};
 }
 
-async function scenario(t, db, transact, fake = false) {
-  const store = createAppointmentStore(db,transact);
+async function scenario(t, db, transact) {
+  // Inject a failure through the collection boundary, after legitimate writes have
+  // occurred inside the transaction. The replica-set run tests real rollback.
+  let failCollection = null;
+  const instrumented = {
+    collection(name) {
+      const collection = db.collection(name);
+      return new Proxy(collection, {
+        get(target, key) {
+          if (key === 'insertOne') return async (...args) => {
+            if (failCollection === name) throw Error('injected failure');
+            return target.insertOne(...args);
+          };
+          const value = Reflect.get(target,key,target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    },
+  };
+  const store = createAppointmentStore(instrumented,transact);
   await store.initAppointments();
   const id = prefix => prefix+'-'+randomUUID().toUpperCase();
   const p1=id('P'), p2=id('P'), p3=id('P');
@@ -144,27 +162,50 @@ async function scenario(t, db, transact, fake = false) {
   await db.collection('appointments').updateOne({appointmentId:walk.appointmentId},{$set:{pendingExpiresAt:new Date(0)}});
   assert.equal((await expect(200,'admin','/appointments/expire','POST',{})).count,1);
   assert.equal((await expect(200,'admin','/appointments/expire','POST',{})).count,0);
-  if(fake) {
-    db.failCollection='appointmentNotifications';
+  {
+    failCollection='appointmentNotifications';
     await expect(503,'p1','/appointments','POST',payload);
     assert.equal((await db.collection('availabilitySlots').findOne({slotId:slot.slotId})).activeAppointmentId,null);
-    db.failCollection=null;
+    assert.equal((await db.collection('appointments').find({slotId:slot.slotId,active:true}).toArray()).length,0);
+    failCollection=null;
   }
   const held=await expect(201,'p1','/appointments','POST',payload);
-  if(fake) {
-    db.failCollection='audit';
+  {
+    failCollection='audit';
     await expect(503,'admin','/appointments/'+held.appointmentId+'/decision','PATCH',{decision:'rejected'});
     assert.equal((await db.collection('appointments').findOne({appointmentId:held.appointmentId})).status,'pending');
     assert.equal((await db.collection('availabilitySlots').findOne({slotId:slot.slotId})).activeAppointmentId,held.appointmentId);
-    db.failCollection=null;
+    assert.equal((await db.collection('appointmentNotifications').find({appointmentId:held.appointmentId,type:'rejected'}).toArray()).length,0);
+    failCollection=null;
   }
   await db.collection('appointments').updateOne({appointmentId:held.appointmentId},{$set:{pendingExpiresAt:new Date(0)}});
-  await expect(201,'p2','/appointments','POST',payload);
+  const reclaimed=await expect(201,'p2','/appointments','POST',payload);
   assert.equal((await db.collection('appointments').findOne({appointmentId:held.appointmentId})).status,'expired');
+  await expect(200,'p2','/appointments/'+reclaimed.appointmentId+'/cancel','POST',{});
+
+  // Independent doctors, same patient and same instant: patient index is the decisive guard.
+  const d2=await expect(201,'admin','/doctors','POST',{fullName:'Second fictional doctor',specialty:'General'});
+  const simultaneous=await expect(201,'admin','/doctors/'+d2.doctorId+'/slots','POST',{startAt:new Date(base).toISOString()});
+  const race2=await Promise.all([req('p1','/appointments','POST',payload),req('p1','/appointments','POST',{doctorId:d2.doctorId,slotId:simultaneous.slotId,channel:'online'})]);
+  assert.deepEqual(race2.map(r=>r.status).sort(),[201,409]);
+  const active=await db.collection('appointments').find({patientId:p1,active:true}).toArray();
+  assert.equal(active.length,1);
+  const winnerSlot=await db.collection('availabilitySlots').findOne({slotId:active[0].slotId});
+  const loserSlot=await db.collection('availabilitySlots').findOne({slotId:active[0].slotId===slot.slotId?simultaneous.slotId:slot.slotId});
+  assert.equal(winnerSlot.activeAppointmentId,active[0].appointmentId);
+  assert.equal(loserSlot.activeAppointmentId,null);
+  // Cancellation and approval racing may both succeed in valid serial order, but final
+  // state must be cancelled and the reservation must always be released exactly once.
+  const path='/appointments/'+active[0].appointmentId;
+  const decisions=await Promise.all([req('admin',path+'/decision','PATCH',{decision:'approved'}),req('p1',path+'/cancel','POST',{})]);
+  assert.equal(decisions[1].status,200);
+  assert.ok([200,409].includes(decisions[0].status));
+  assert.equal((await db.collection('appointments').findOne({appointmentId:active[0].appointmentId})).status,'cancelled');
+  assert.equal((await db.collection('availabilitySlots').findOne({slotId:winnerSlot.slotId})).activeAppointmentId,null);
 }
 
 test('Sprint 2 HTTP workflows and transaction-contract simulation', async t => {
-  const {db,transact}=memoryDb(); await scenario(t,db,transact,true);
+  const {db,transact}=memoryDb(); await scenario(t,db,transact);
 });
 
 const uri = process.env.HWMS_TEST_MONGO_URI;
