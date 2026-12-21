@@ -175,13 +175,14 @@ function createMemoryStore() {
         updatedAt: now,
       };
       appointments.set(appointmentId, record);
+      const activityTime = `${now.toISOString().replace('T', ' ').slice(0, 19)} UTC`;
       if (patient.accountId) {
         const nid = `N-${randomUUID().toUpperCase()}`;
         notifications.set(nid, {
           notificationId: nid, accountId: patient.accountId, appointmentId,
           type: 'appointment-booking', status: 'Pending',
-          content: `Appointment request with Dr. ${doc.fullName} on ${fields.date} at ${fields.time} is Pending.`,
-          isRead: false, createdAt: now, updatedAt: now,
+          content: `Appointment request with Dr. ${doc.fullName} on ${fields.date} at ${fields.time} is Pending (recorded ${activityTime}).`,
+          isRead: false, timestamp: now, createdAt: now, updatedAt: now,
         });
       }
       if (doc.accountId) {
@@ -189,8 +190,8 @@ function createMemoryStore() {
         notifications.set(nid, {
           notificationId: nid, accountId: doc.accountId, appointmentId,
           type: 'appointment-booking', status: 'Pending',
-          content: `New appointment request from ${patient.fullName} on ${fields.date} at ${fields.time}.`,
-          isRead: false, createdAt: now, updatedAt: now,
+          content: `New appointment request from ${patient.fullName} on ${fields.date} at ${fields.time} (recorded ${activityTime}).`,
+          isRead: false, timestamp: now, createdAt: now, updatedAt: now,
         });
       }
       audit.push({ action: 'appointment-booking', outcome: 'permitted', actor: actorId, target: appointmentId, timestamp: now });
@@ -231,13 +232,14 @@ function createMemoryStore() {
         ...(changes.reason ? { reason: changes.reason } : {}),
         ...(releasesSlot ? { releasedAt: now } : {}),
       });
+      const activityTime = `${now.toISOString().replace('T', ' ').slice(0, 19)} UTC`;
       if (current.patientAccountId) {
         const nid = `N-${randomUUID().toUpperCase()}`;
         notifications.set(nid, {
           notificationId: nid, accountId: current.patientAccountId, appointmentId,
           type: 'appointment-decision', status: changes.status,
-          content: `Your appointment with Dr. ${current.doctorName} on ${current.date} at ${current.time} was ${changes.status.toLowerCase()}.`,
-          isRead: false, createdAt: now, updatedAt: now,
+          content: `Your appointment with Dr. ${current.doctorName} on ${current.date} at ${current.time} was ${changes.status.toLowerCase()} at ${activityTime}.`,
+          isRead: false, timestamp: now, createdAt: now, updatedAt: now,
         });
       }
       if (current.doctorAccountId) {
@@ -245,8 +247,8 @@ function createMemoryStore() {
         notifications.set(nid, {
           notificationId: nid, accountId: current.doctorAccountId, appointmentId,
           type: 'appointment-decision', status: changes.status,
-          content: `Appointment with ${current.patientName} on ${current.date} at ${current.time} is now ${changes.status}.`,
-          isRead: false, createdAt: now, updatedAt: now,
+          content: `Appointment with ${current.patientName} on ${current.date} at ${current.time} is now ${changes.status} at ${activityTime}.`,
+          isRead: false, timestamp: now, createdAt: now, updatedAt: now,
         });
       }
       const actionMap = {
@@ -603,12 +605,14 @@ test('Sprint 2: directory, atomic duplicate prevention, approval/rejection/slot 
     status: 'Cancelled',
   }, loserCookie)).status, 409);
 
-  // Notifications delivered to patient and doctor and isolated per account
+  // Notifications delivered to patient and doctor with exact activity timestamp and isolated per account
   const winnerNotifs = await (await req('/api/notifications', 'GET', undefined, winnerCookie)).json();
   assert.ok(winnerNotifs.some(n => n.type === 'appointment-decision' && n.status === 'Rejected'));
+  assert.ok(winnerNotifs.every(n => Boolean(n.timestamp) && /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/.test(n.content)));
   const loserNotifs = await (await req('/api/notifications', 'GET', undefined, loserCookie)).json();
   assert.ok(loserNotifs.some(n => n.status === 'Accepted'));
   assert.ok(loserNotifs.some(n => n.status === 'Completed'));
+  assert.ok(loserNotifs.every(n => Boolean(n.timestamp) && /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC/.test(n.content)));
 
   // Other user cannot mark someone else's notification read
   assert.equal((await req(`/api/notifications/${winnerNotifs[0].notificationId}/read`, 'PATCH', {}, loserCookie)).status, 404);

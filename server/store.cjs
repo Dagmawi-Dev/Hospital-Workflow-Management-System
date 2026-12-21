@@ -11,8 +11,12 @@ const appointmentFields = {
   createdAt: 1, updatedAt: 1, releasedAt: 1,
 };
 const notificationFields = {
-  _id: 0, notificationId: 1, accountId: 1, appointmentId: 1, type: 1, status: 1, content: 1, isRead: 1, createdAt: 1, updatedAt: 1,
+  _id: 0, notificationId: 1, accountId: 1, appointmentId: 1, type: 1, status: 1, content: 1, isRead: 1, timestamp: 1, createdAt: 1, updatedAt: 1,
 };
+
+function formatActivityTime(date) {
+  return `${date.toISOString().replace('T', ' ').slice(0, 19)} UTC`;
+}
 
 const ACTIVE_STATUSES = ['Pending', 'Accepted'];
 const DEFAULT_AVAILABLE_TIMES = ['10:00 AM', '12:00 PM', '02:00 PM', '04:00 PM'];
@@ -278,6 +282,7 @@ function createStore(client, db) {
         }
 
         const notifs = [];
+        const activityTime = formatActivityTime(now);
         if (patient.accountId) {
           notifs.push({
             notificationId: `N-${randomUUID().toUpperCase()}`,
@@ -285,8 +290,9 @@ function createStore(client, db) {
             appointmentId,
             type: 'appointment-booking',
             status: 'Pending',
-            content: `Appointment request with Dr. ${doctor.fullName} on ${fields.date} at ${fields.time} is Pending.`,
+            content: `Appointment request with Dr. ${doctor.fullName} on ${fields.date} at ${fields.time} is Pending (recorded ${activityTime}).`,
             isRead: false,
+            timestamp: now,
             createdAt: now,
             updatedAt: now,
           });
@@ -298,8 +304,9 @@ function createStore(client, db) {
             appointmentId,
             type: 'appointment-booking',
             status: 'Pending',
-            content: `New appointment request from ${patient.fullName} on ${fields.date} at ${fields.time}.`,
+            content: `New appointment request from ${patient.fullName} on ${fields.date} at ${fields.time} (recorded ${activityTime}).`,
             isRead: false,
+            timestamp: now,
             createdAt: now,
             updatedAt: now,
           });
@@ -374,6 +381,7 @@ function createStore(client, db) {
         await appointments.updateOne({ appointmentId }, { $set: updates }, { session });
 
         const notifs = [];
+        const activityTime = formatActivityTime(now);
         if (current.patientAccountId) {
           notifs.push({
             notificationId: `N-${randomUUID().toUpperCase()}`,
@@ -381,8 +389,9 @@ function createStore(client, db) {
             appointmentId,
             type: 'appointment-decision',
             status: changes.status,
-            content: `Your appointment with Dr. ${current.doctorName} on ${current.date} at ${current.time} was ${changes.status.toLowerCase()}.`,
+            content: `Your appointment with Dr. ${current.doctorName} on ${current.date} at ${current.time} was ${changes.status.toLowerCase()} at ${activityTime}.`,
             isRead: false,
+            timestamp: now,
             createdAt: now,
             updatedAt: now,
           });
@@ -394,8 +403,9 @@ function createStore(client, db) {
             appointmentId,
             type: 'appointment-decision',
             status: changes.status,
-            content: `Appointment with ${current.patientName} on ${current.date} at ${current.time} is now ${changes.status}.`,
+            content: `Appointment with ${current.patientName} on ${current.date} at ${current.time} is now ${changes.status} at ${activityTime}.`,
             isRead: false,
+            timestamp: now,
             createdAt: now,
             updatedAt: now,
           });
