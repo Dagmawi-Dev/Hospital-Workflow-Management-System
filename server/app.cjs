@@ -136,7 +136,8 @@ function createApp(store, { secure = true } = {}) {
     }
     const current = await store.patient({ accountId: actor._id });
     if (!current) throw new HttpError(404, 'Patient profile was not found.');
-    const validated = patientFields({ ...current, ...body });
+    // Preserve legacy optional gender values unless a new value is explicitly provided.
+    const validated = patientFields({ ...current, ...body, gender: body.gender });
     const changes = Object.fromEntries(Object.keys(body).map(key => [key, validated[key]]));
     if (!Object.keys(changes).length) throw new HttpError(400, 'No changes supplied.');
     const saved = await store.updateOwn(actor._id, changes, event('self-update', 'permitted', actor._id));

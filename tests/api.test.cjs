@@ -106,6 +106,15 @@ test('normalizes patient fields and rejects impossible and future birth dates', 
   }
 });
 
+test('patient gender is optional but only Male and Female can be selected', () => {
+  const details = {fullName:'Sample Patient',phone:'0911000001',birthDate:'2000-01-01'};
+  for (const gender of ['Male', 'Female', '']) {
+    assert.equal(patientFields({...details, gender}).gender, gender);
+  }
+  assert.equal(patientFields(details).gender, undefined);
+  assert.throws(() => patientFields({...details, gender:'Other'}), {status:400});
+});
+
 test('sign-in, role denial, audit-required failure and session revocation', async t => {
   const password = 'fictional password';
   const account = { _id: 'sample-account', role: 'patient', active: true, passwordHash: await hashPassword(password) };
@@ -168,6 +177,7 @@ test('patient edits use session ownership and reject protected fields and invali
     assert.equal((await patch({ [field]: 'other' })).status, 400);
   }
   assert.equal((await patch({ gender: 'unexpected' })).status, 400);
+  assert.equal((await patch({ gender: 'Other' })).status, 400);
   assert.equal((await patch({ photo: 'data:image/svg+xml,invalid' })).status, 400);
   assert.equal((await patch({ photo: 'x'.repeat(110000) })).status, 413);
   assert.equal(edits.length, 0);

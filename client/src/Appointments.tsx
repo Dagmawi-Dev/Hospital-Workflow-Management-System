@@ -66,8 +66,9 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
     const accountId = String(data.get('accountId') || '').trim();
     const fields = { fullName: String(data.get('fullName')), specialty: String(data.get('specialty')), description: String(data.get('description') || ''), accountId: accountId || null };
     void run(async () => {
-      const saved = await api<Doctor>(edit && doctor ? '/doctors/' + doctor.doctorId : '/doctors', edit ? 'PATCH' : 'POST', fields);
-      setDoctor(saved); setEdit(false); await loadDoctors(); await loadSlots(saved); setNotice('Doctor saved.');
+      const editing = doctor !== null;
+      const saved = await api<Doctor>(editing ? '/doctors/' + doctor.doctorId : '/doctors', editing ? 'PATCH' : 'POST', fields);
+      setDoctor(saved); setEdit(false); setNotice('Doctor saved.'); await loadDoctors(); await loadSlots(saved, null, editing ? date : '');
     });
   }
   function publish(e: FormEvent<HTMLFormElement>) {
@@ -94,7 +95,7 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
       </form>
       {!admin && <div className="specialty-filters" aria-label="Filter by specialty">{['',...specialties].map(s=><button key={s} className="secondary" aria-pressed={specialty===s} disabled={busy} onClick={()=>{setSpecialty(s);setDoctor(null);}}>{s||'All specialties'}</button>)}</div>}
       {admin && <div className="actions"><button className="secondary" disabled={busy} onClick={async()=>{if(await confirm('Add fictional demonstration doctors and seven days of availability? Existing records will not be overwritten.'))void run(async()=>{const r=await api<{doctors:number;slots:number}>('/doctors/demo-seed','POST',{});await loadDoctors();setNotice(r.doctors+' demo doctors and '+r.slots+' slots added.');});}}>Add / refresh demo doctors</button></div>}
-      {admin && <button disabled={busy} onClick={() => { setDoctor(null); setEdit(true); setSlots(empty()); }}>+ Add doctor</button>}
+      {admin && <button disabled={busy} onClick={() => { setDoctor(null); setDate(''); setEdit(true); setSlots(empty()); }}>+ Add doctor</button>}
       {admin && edit && <Modal title={doctor?"Edit doctor":"Add new doctor"} wide onClose={()=>{if(!busy)setEdit(false)}}><form className="doctor-editor" key={doctor?.doctorId ?? 'new'} onSubmit={submitDoctor}>
         {error&&<p className="error" role="alert">{error}</p>}<label>Full name<input name="fullName" required maxLength={120} defaultValue={doctor?.fullName}/></label>
         <label>Specialty<input name="specialty" required maxLength={80} defaultValue={doctor?.specialty}/></label>

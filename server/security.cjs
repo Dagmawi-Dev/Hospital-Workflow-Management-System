@@ -37,7 +37,7 @@ function patientFields(body, today = new Date().toISOString().slice(0, 10)) {
     if (key in body) fields[key] = body[key] === '' ? '' : requiredText(body[key], key === 'address' ? 'address' : 'emergency contact', max);
   }
   if (body.gender !== undefined) {
-    if (!['', 'Female', 'Male', 'Other'].includes(body.gender)) throw new HttpError(400, 'Choose a listed gender.');
+    if (!['', 'Female', 'Male'].includes(body.gender)) throw new HttpError(400, 'Choose a listed gender.');
     fields.gender = body.gender;
   }
   if (body.photo !== undefined) {
