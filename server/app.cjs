@@ -177,6 +177,15 @@ function createApp(store, { secure = true } = {}) {
     res.json(patient);
   });
 
+  app.get('/api/staff/overview', async (req,res)=>{
+    const actor=await access(req,['admin','reception']);res.json(await store.staffOverview(actor.role));
+  });
+  app.get('/api/admin/users', async(req,res)=>{
+    await access(req,'admin');res.json(await store.listUsers(optionalText(req.query.q,'email',120)||''));
+  });
+  app.post('/api/patients/demo-seed', async(req,res)=>{
+    const actor=await access(req,'admin','demo-patient-seed');only(input(req),[]);res.json(await store.seedDemoPatients(actor._id));
+  });
   app.get('/api/audit', async (req, res) => {
     await access(req, 'admin');
     res.json(await store.audit());
@@ -197,6 +206,9 @@ function createApp(store, { secure = true } = {}) {
   async function ownPatient(actor) { return found(await store.patient({ accountId: actor._id })); }
   async function selectedPatient(value) { return found(await store.patient({ patientId: validId(value, patientIdPattern) })); }
 
+  app.post('/api/appointments/demo-seed', async(req,res)=>{
+    const actor=await access(req,'admin','demo-appointment-seed');only(input(req),[]);res.json(await store.seedDemoAppointments(actor._id));
+  });
   app.post('/api/doctors/demo-seed', async (req,res) => {
     const actor = await access(req,'admin','demo-doctor-seed');
     only(input(req), []);
