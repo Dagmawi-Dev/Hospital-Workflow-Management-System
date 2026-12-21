@@ -342,7 +342,7 @@ function createStore(client, db) {
 
         if (actorRole === 'patient') {
           const ownPatient = await patients.findOne({ accountId: actorId }, { session, projection: { patientId: 1 } });
-          if (!ownPatient || ownPatient.patientId !== current.patientId || changes.status !== 'Cancelled') {
+          if (!ownPatient || ownPatient.patientId !== current.patientId || changes.status !== 'Cancelled' || changes.roomNumber !== undefined) {
             throw new HttpError(403, 'Access denied.');
           }
         } else if (actorRole === 'doctor') {

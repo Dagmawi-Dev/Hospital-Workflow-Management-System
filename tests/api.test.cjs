@@ -207,7 +207,7 @@ function createMemoryStore() {
       if (!current) return null;
       if (actorRole === 'patient') {
         const ownPatient = [...patients.values()].find(p => p.accountId === actorId);
-        if (!ownPatient || ownPatient.patientId !== current.patientId || changes.status !== 'Cancelled') {
+        if (!ownPatient || ownPatient.patientId !== current.patientId || changes.status !== 'Cancelled' || changes.roomNumber !== undefined) {
           throw new HttpError(403, 'Access denied.');
         }
       } else if (actorRole === 'doctor') {
@@ -428,12 +428,14 @@ test('Sprint 1: inactive accounts, denied audit resilience, reception workflows,
     fullName: 'Marta Updated', phone: '0922334456', birthDate: '1998-08-20',
   }, rCookie)).status, 200);
 
-  // Admin audit access
+  // Admin audit access (including permitted and denied sign-in events)
   const aLogin = await req('/api/session', 'POST', { email: 'admin@example.test', password });
   const aCookie = aLogin.headers.get('set-cookie').split(';')[0];
   assert.equal((await req('/api/audit', 'GET', undefined, rCookie)).status, 403);
   const events = await (await req('/api/audit', 'GET', undefined, aCookie)).json();
   assert.ok(events.length >= 4);
+  assert.ok(events.some(e => e.action === 'sign-in' && e.outcome === 'denied'));
+  assert.ok(events.some(e => e.action === 'sign-in' && e.outcome === 'permitted' && e.actor === 'admin-1'));
 
   // Denied request remains denied even if audit write fails
   const originalEvent = store.event;
@@ -442,6 +444,20 @@ test('Sprint 1: inactive accounts, denied audit resilience, reception workflows,
   assert.equal((await req('/api/me/patient', 'PATCH', { fullName: 'Hacked' }, pCookie)).status, 400);
   assert.equal((await req(`/api/patients/${marta.patientId}`, 'PATCH', { role: 'admin' }, rCookie)).status, 400);
   store.event = originalEvent;
+
+  // Session expiry and mid-session account deactivation immediately revoke access
+  for (const sessionRecord of store.sessions.values()) {
+    if (sessionRecord.accountId === 'recep-1') {
+      sessionRecord.expiresAt = new Date(Date.now() - 1000);
+    }
+  }
+  assert.equal((await req('/api/session', 'GET', undefined, rCookie)).status, 401);
+  assert.equal((await req(`/api/patients/${marta.patientId}`, 'GET', undefined, rCookie)).status, 401);
+
+  const pAcct = [...store.accounts.values()].find(a => a.email === 'patient1@example.test');
+  pAcct.active = false;
+  assert.equal((await req('/api/session', 'GET', undefined, pCookie)).status, 401);
+  assert.equal((await req('/api/me/patient', 'GET', undefined, pCookie)).status, 401);
 });
 
 // --- Sprint 2: Appointment validation, directory, concurrency, status transitions, slot release, notifications & audit ---
@@ -511,15 +527,29 @@ test('Sprint 2: directory, atomic duplicate prevention, approval/rejection/slot 
 
   const dir = await (await req('/api/doctors?specialization=Cardiologist', 'GET', undefined, p1Cookie)).json();
   assert.equal(dir.length, 1);
+  const dirSearch = await (await req('/api/doctors?q=Dawit', 'GET', undefined, p1Cookie)).json();
+  assert.equal(dirSearch.length, 1);
+  assert.equal(dirSearch[0].doctorId, doctor2.doctorId);
+
+  assert.equal((await req('/api/doctors/invalid-id/availability', 'GET', undefined, p1Cookie)).status, 404);
+  assert.equal((await req(`/api/doctors/${doctor.doctorId}/availability?date=bad-date`, 'GET', undefined, p1Cookie)).status, 400);
+  const outOfWindowAvail = await (await req(`/api/doctors/${doctor.doctorId}/availability?date=2099-01-01`, 'GET', undefined, p1Cookie)).json();
+  assert.deepEqual(outOfWindowAvail.availability, [{ date: '2099-01-01', availableTimes: [] }]);
 
   const availBefore = await (await req(`/api/doctors/${doctor.doctorId}/availability`, 'GET', undefined, p1Cookie)).json();
   const targetDate = availBefore.availability[0].date;
   const targetTime = availBefore.availability[0].availableTimes[0];
 
-  // Patient cannot spoof patientId when booking
+  // Patient cannot spoof patientId when booking; doctor and admin cannot book via patient/reception route
   assert.equal((await req('/api/appointments', 'POST', {
     doctorId: doctor.doctorId, date: targetDate, time: targetTime, patientId: 'P-FAKE',
   }, p1Cookie)).status, 403);
+  assert.equal((await req('/api/appointments', 'POST', {
+    doctorId: doctor.doctorId, date: targetDate, time: targetTime,
+  }, docCookie)).status, 403);
+  assert.equal((await req('/api/appointments', 'POST', {
+    doctorId: doctor.doctorId, date: targetDate, time: targetTime,
+  }, adminCookie)).status, 403);
 
   // Simultaneous booking race: exactly one succeeds (201) and one gets conflict (409)
   const [race1, race2] = await Promise.all([
@@ -601,7 +631,10 @@ test('Sprint 2: directory, atomic duplicate prevention, approval/rejection/slot 
   assert.equal(doc2Appts.length, 1);
   assert.equal(doc2Appts[0].appointmentId, recepBooked.appointmentId);
 
-  // Patient cancels their own appointment -> releases slot & records cancellation audit
+  // Patient cancels their own appointment (cannot set roomNumber) -> releases slot & records cancellation audit
+  assert.equal((await req(`/api/appointments/${recepBooked.appointmentId}/status`, 'PATCH', {
+    status: 'Cancelled', roomNumber: 'Room 999',
+  }, winnerCookie)).status, 403);
   const cancelledRes = await req(`/api/appointments/${recepBooked.appointmentId}/status`, 'PATCH', {
     status: 'Cancelled', reason: 'Schedule conflict',
   }, winnerCookie);
@@ -609,6 +642,14 @@ test('Sprint 2: directory, atomic duplicate prevention, approval/rejection/slot 
   assert.equal((await cancelledRes.json()).status, 'Cancelled');
   const doc2AvailAfterCancel = await (await req(`/api/doctors/${doctor2.doctorId}/availability?date=${targetDate}`, 'GET', undefined, p1Cookie)).json();
   assert.ok(doc2AvailAfterCancel.availability[0].availableTimes.includes(secondTime));
+
+  // Doctor notifications are delivered and isolated per doctor account
+  const doc1Notifs = await (await req('/api/notifications', 'GET', undefined, docCookie)).json();
+  assert.ok(doc1Notifs.some(n => n.type === 'appointment-booking'));
+  assert.ok(doc1Notifs.some(n => n.status === 'Completed'));
+  const doc2Notifs = await (await req('/api/notifications', 'GET', undefined, doc2Cookie)).json();
+  assert.ok(doc2Notifs.some(n => n.status === 'Cancelled'));
+  assert.ok(doc2Notifs.every(n => n.accountId === 'doc-acct-2'));
 
   // Appointment audit events recorded
   const auditEvents = await (await req('/api/audit', 'GET', undefined, adminCookie)).json();
