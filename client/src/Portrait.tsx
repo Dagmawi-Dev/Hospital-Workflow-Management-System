@@ -39,7 +39,7 @@ async function thumbnail(file: File) {
 }
 
 export function PortraitFields({ patient }: { patient?: Portrait }) {
-  const [gender, setGender] = useState(patient?.gender ?? '');
+  const [gender, setGender] = useState(patient?.gender === 'Male' || patient?.gender === 'Female' ? patient.gender : '');
   const [photo, setPhoto] = useState(patient?.photo ?? '');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
@@ -70,9 +70,9 @@ export function PortraitFields({ patient }: { patient?: Portrait }) {
     </div>
     {message && <p role="alert" className="error">{message}</p>}
     <label>Gender (optional)
-      <select name="gender" value={gender} onChange={e => setGender(e.target.value)}>
-        <option value="">Prefer not to say</option>
-        <option>Female</option><option>Male</option><option>Other</option>
+      <select name={gender ? "gender" : undefined} value={gender} onChange={e => setGender(e.target.value)}>
+        <option value="" disabled hidden>Select gender</option>
+        <option>Male</option><option>Female</option>
       </select>
     </label>
   </>;
