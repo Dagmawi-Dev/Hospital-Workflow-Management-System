@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import {Feedback,Modal,useConfirm} from './Dialogs';
 import { PortalIcon, specialties, specialtyIcons } from './Dashboard';
 
 type Api = <T>(path: string, method?: string, body?: object) => Promise<T>;
 type Doctor = { doctorId: string; fullName: string; specialty: string; accountId?: string; description?: string; demo?: boolean };
 type Slot = { slotId: string; startAt: string; endAt: string; published: boolean; activeAppointmentId?: string | null };
-type Appointment = { appointmentId: string; patientId: string; patientName?: string; doctorName: string; startAt: string; status: string; channel: string; pendingExpiresAt: string };
+type Appointment = { appointmentId: string; patientId: string; patientName?: string; doctorName: string; startAt: string; status: string; channel: string; demo?: boolean; pendingExpiresAt: string };
 type Notification = { notificationId: string; doctorName: string; startAt: string; status: string; createdAt?: string };
 type Page<T> = { items: T[]; nextCursor: string | null };
 type Selected = { patientId: string; fullName: string };
@@ -15,6 +16,7 @@ const empty = <T,>(): Page<T> => ({ items: [], nextCursor: null });
 export function Appointments({ role, api, selected, view, initialSpecialty = '', onSessionExpired }: {
   role: string; api: Api; selected: Selected | null; initialSpecialty?: string; view: 'doctors' | 'appointments' | 'notifications'; onSessionExpired: () => void;
 }) {
+  const confirm=useConfirm();
   const admin = role === 'admin';
   const reception = role === 'reception';
   const [doctors, setDoctors] = useState<Page<Doctor>>(empty);
@@ -52,8 +54,8 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
   }
   async function loadHistory(cursor?: string | null) { setHistory(await api<Page<Appointment>>(pageUrl(historyPath, cursor))); }
   async function loadNotifications(cursor?: string | null) { setNotifications(await api<Page<Notification>>(pageUrl('/me/appointment-notifications', cursor))); }
+  useEffect(()=>{if(view!=='doctors')return;let live=true;const timer=setTimeout(()=>{api<Page<Doctor>>('/doctors?'+new URLSearchParams({q,specialty})).then(d=>{if(live)setDoctors(d)}).catch(e=>{if(live)setError(e.message)})},220);return()=>{live=false;clearTimeout(timer)}},[view,q,specialty]);
   useEffect(() => {
-    if (view === 'doctors') void run(() => loadDoctors());
     if (view === 'appointments' && eligible) void run(() => loadHistory());
     if (view === 'notifications') void run(() => loadNotifications());
   }, [view, status, selected?.patientId]);
@@ -79,8 +81,8 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
   const next = (cursor: string | null, fn: (cursor: string) => Promise<void>) => cursor && <button className="secondary" disabled={busy} onClick={() => void run(() => fn(cursor))}>Next page</button>;
   return <div className="appointment-workspace">
     {reception && <p className="notice" role="status">{selected ? 'Verified patient: ' + selected.fullName + ' · ' + selected.patientId : 'Open the patient profile from Patient directory before assisted booking or history.'}</p>}
-    {error && <p role="alert" className="error">{error}</p>}
-    {notice && <p role="status" className="notice">{notice}</p>}
+    {error && <Feedback error message={error}/>}
+    {notice && <Feedback message={notice}/>}
     {busy && <p role="status">Working…</p>}
     {view === 'doctors' && <>
       <form className="sprint-form" onSubmit={e => { e.preventDefault(); void run(() => loadDoctors()); }}>
@@ -88,16 +90,16 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
         <label>Specialty<input list="specialty-options" value={specialty} onChange={e => setSpecialty(e.target.value)} maxLength={80}/></label>
         <button disabled={busy}>Search</button><datalist id="specialty-options">{specialties.map(s=><option key={s} value={s}/>)}</datalist>
       </form>
-      {!admin && <div className="specialty-filters" aria-label="Filter by specialty">{['',...specialties].map(s=><button key={s} className="secondary" aria-pressed={specialty===s} disabled={busy} onClick={()=>{setSpecialty(s);setDoctor(null);void run(()=>loadDoctors(null,s));}}>{s||'All specialties'}</button>)}</div>}
-      {admin && <div className="actions"><button className="secondary" disabled={busy} onClick={()=>{if(window.confirm('Add fictional demonstration doctors and seven days of availability? Existing records will not be overwritten.'))void run(async()=>{const r=await api<{doctors:number;slots:number}>('/doctors/demo-seed','POST',{});await loadDoctors();setNotice(r.doctors+' demo doctors and '+r.slots+' slots added.');});}}>Add / refresh demo doctors</button></div>}
-      {admin && <button className="secondary" disabled={busy} onClick={() => { setDoctor(null); setEdit(true); setSlots(empty()); }}>Add doctor</button>}
-      {admin && edit && <form className="sprint-form" key={doctor?.doctorId ?? 'new'} onSubmit={submitDoctor}>
-        <label>Full name<input name="fullName" required maxLength={120} defaultValue={doctor?.fullName}/></label>
+      {!admin && <div className="specialty-filters" aria-label="Filter by specialty">{['',...specialties].map(s=><button key={s} className="secondary" aria-pressed={specialty===s} disabled={busy} onClick={()=>{setSpecialty(s);setDoctor(null);}}>{s||'All specialties'}</button>)}</div>}
+      {admin && <div className="actions"><button className="secondary" disabled={busy} onClick={async()=>{if(await confirm('Add fictional demonstration doctors and seven days of availability? Existing records will not be overwritten.'))void run(async()=>{const r=await api<{doctors:number;slots:number}>('/doctors/demo-seed','POST',{});await loadDoctors();setNotice(r.doctors+' demo doctors and '+r.slots+' slots added.');});}}>Add / refresh demo doctors</button></div>}
+      {admin && <button disabled={busy} onClick={() => { setDoctor(null); setEdit(true); setSlots(empty()); }}>+ Add doctor</button>}
+      {admin && edit && <Modal title={doctor?"Edit doctor":"Add new doctor"} wide onClose={()=>{if(!busy)setEdit(false)}}><form className="doctor-editor" key={doctor?.doctorId ?? 'new'} onSubmit={submitDoctor}>
+        {error&&<p className="error" role="alert">{error}</p>}<label>Full name<input name="fullName" required maxLength={120} defaultValue={doctor?.fullName}/></label>
         <label>Specialty<input name="specialty" required maxLength={80} defaultValue={doctor?.specialty}/></label>
         <label>Description (optional)<input name="description" maxLength={280} defaultValue={doctor?.description}/></label>
         <label>Doctor account ID (optional)<input name="accountId" maxLength={64} defaultValue={doctor?.accountId}/></label>
         <div className="actions"><button disabled={busy}>Save doctor</button><button type="button" className="secondary" onClick={() => setEdit(false)}>Cancel</button></div>
-      </form>}
+      </form></Modal>}
       <div className="doctor-grid">{doctors.items.map(doc => <article className="doctor-card" key={doc.doctorId}>
         <div className="doctor-avatar" aria-hidden="true">{specialtyIcons[specialties.indexOf(doc.specialty)] || <PortalIcon name="doctors"/>}</div><strong>{doc.fullName}</strong><span className="doctor-specialty">{doc.specialty}</span>{doc.demo && <small className="demo-tag">Demo profile</small>}{doc.description && <p>{doc.description}</p>}
         <button className="secondary" disabled={busy} onClick={() => { setDoctor(doc); setEdit(false); setDate(''); setSlots(empty()); void run(async()=>{await loadSlots(doc, null, ''); requestAnimationFrame(()=>document.querySelector('.slot-panel')?.scrollIntoView({behavior:'smooth',block:'start'}));}); }}>{admin ? 'Manage availability' : 'View availability'}</button>
@@ -116,7 +118,7 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
         <div className="slot-list">{[...slots.items].sort((a,b) => a.startAt.localeCompare(b.startAt)).map(slot => <div key={slot.slotId} className="slot-row"><span>{format(slot.startAt)} – {format(slot.endAt)}</span>
           {admin ? <button className="secondary" disabled={busy || !!slot.activeAppointmentId} onClick={() => void run(async () => {
             await api('/doctors/' + doctor.doctorId + '/slots/' + slot.slotId, 'PATCH', { published: !slot.published }); await loadSlots(doctor);
-          })}>{slot.activeAppointmentId ? 'Reserved' : slot.published ? 'Unpublish' : 'Publish'}</button> : <button disabled={busy || !eligible} onClick={() => { if (!window.confirm('Request an appointment with '+doctor.fullName+' on '+format(slot.startAt)+'?')) return; void run(async () => {
+          })}>{slot.activeAppointmentId ? 'Reserved' : slot.published ? 'Unpublish' : 'Publish'}</button> : <button disabled={busy || !eligible} onClick={async () => { if (!await confirm('Request an appointment with '+doctor.fullName+' on '+format(slot.startAt)+'?')) return; void run(async () => {
             try {
               await api('/appointments','POST',{ doctorId: doctor.doctorId, slotId: slot.slotId, channel: reception ? channel : 'online', ...(reception ? { patientId: selected?.patientId } : {}) });
             } catch (cause) { await loadSlots(doctor); throw cause; }
@@ -133,15 +135,15 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
         <button className="secondary" disabled={busy} onClick={() => void run(async () => { const result = await api<{count:number}>('/appointments/expire','POST',{}); await loadHistory(); setNotice(result.count + ' expired requests released.'); })}>Process expired holds</button></div>}
       <button className="secondary" disabled={busy} onClick={() => void run(() => loadHistory())}>Refresh appointments</button>
       {[...history.items].filter(a=>admin||status==='all'||a.status===status).sort((a,b)=>b.startAt.localeCompare(a.startAt)).map(a => <article className="appointment-card" key={a.appointmentId}>
-        <div><strong>{a.doctorName}</strong><span className={'appointment-status status-' + a.status}>{a.status}</span></div>
+        <div><strong>{a.doctorName}</strong>{a.demo&&<small className="demo-tag">Demo appointment</small>}<span className={'appointment-status status-' + a.status}>{a.status}</span></div>
         <p>{format(a.startAt)} · {a.channel}</p>{admin && <p>{a.patientName} · {a.patientId}</p>}
         {a.status === 'pending' && <p>Hold expires: {format(a.pendingExpiresAt)}</p>}
         <div className="actions">
-          {admin && a.status === 'pending' && ['approved','rejected'].map(decision => <button key={decision} disabled={busy || new Date(a.pendingExpiresAt) <= new Date()} className={decision === 'rejected' ? 'secondary' : ''} onClick={() => void run(async () => {
+          {admin && a.status === 'pending' && ['approved','rejected'].map(decision => <button key={decision} disabled={busy || new Date(a.pendingExpiresAt) <= new Date()} className={decision === 'rejected' ? 'secondary' : ''} onClick={async () => { if(!await confirm('Change this appointment to '+decision+'?','Appointment decision',decision==='approved'?'Approve':'Reject'))return;void run(async () => {
             await api('/appointments/' + a.appointmentId + '/decision','PATCH',{decision}); await loadHistory(); setNotice('Appointment ' + decision + '.');
-          })}>{decision === 'approved' ? 'Approve' : 'Reject'}</button>)}
-          {['pending','approved'].includes(a.status) && new Date(a.startAt) > new Date() && <button className="secondary" disabled={busy} onClick={() => {
-            if (window.confirm('Cancel this appointment?')) void run(async () => { await api('/appointments/' + a.appointmentId + '/cancel','POST', reception ? { patientId: selected?.patientId } : {}); await loadHistory(); setNotice('Appointment cancelled.'); });
+          });}}>{decision === 'approved' ? 'Approve' : 'Reject'}</button>)}
+          {['pending','approved'].includes(a.status) && new Date(a.startAt) > new Date() && <button className="secondary" disabled={busy} onClick={async () => {
+            if (await confirm('Cancel this appointment?')) void run(async () => { await api('/appointments/' + a.appointmentId + '/cancel','POST', reception ? { patientId: selected?.patientId } : {}); await loadHistory(); setNotice('Appointment cancelled.'); });
           }}>Cancel appointment</button>}
         </div>
       </article>)}

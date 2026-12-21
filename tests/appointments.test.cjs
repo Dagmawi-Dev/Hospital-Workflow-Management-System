@@ -272,6 +272,26 @@ test('Sprint 2 full store authentication, registration, booking and status histo
   assert.equal((await request('patient','/me/appointment-notifications')).items.length,2);
   assert.equal((await request('reception','/patients/'+assisted.patientId+'/appointments')).items[0].status,'rejected');
   await request('patient','/appointments/'+booked.appointmentId+'/cancel','POST',{});
+  await request('patient','/staff/overview','GET',undefined,403);
+  await request('reception','/admin/users','GET',undefined,403);
+  await request('reception','/patients/demo-seed','POST',{},403);
+  await request('patient','/appointments/demo-seed','POST',{},403);
+  assert.equal((await request('admin','/patients/demo-seed','POST',{})).patients,24);
+  assert.equal((await request('admin','/patients/demo-seed','POST',{})).patients,0);
+  assert.ok((await request('reception','/patients?q=Ab')).length>=3);
+  assert.equal((await request('reception','/patients?q=bel')).length,0);
+  assert.equal((await request('admin','/doctors/demo-seed','POST',{})).doctors,12);
+  assert.equal((await request('admin','/appointments/demo-seed','POST',{})).appointments,6);
+  assert.equal((await request('admin','/appointments/demo-seed','POST',{})).appointments,0);
+  const overview=await request('admin','/staff/overview');
+  assert.equal(overview.patientCount,26);
+  assert.equal(overview.doctorCount,13);
+  assert.equal(overview.days.length,7);
+  assert.ok(overview.status.some(s=>s._id==='approved'&&s.count===2));
+  assert.equal((await request('reception','/staff/overview')).status,undefined);
+  const users=await request('admin','/admin/users?q=adm');
+  assert.equal(users.length,1);assert.equal(users[0].passwordHash,undefined);
+  assert.ok((await request('admin','/audit')).some(e=>e.actorRole==='admin'&&e.actorName==='admin@example.test'));
   await request('patient','/logout','POST',{},204);
   await request('patient','/me/appointments','GET',undefined,401);
 });
@@ -288,4 +308,15 @@ test('fictional doctor seed is deterministic, diverse and future-only', () => {
   assert.equal(new Set(a.slots.map(s=>s.slotId)).size,252);
   assert.ok(a.doctors.every(d=>d.demo && !d.accountId && /^D-[a-f0-9-]{36}$/.test(d.doctorId)));
   assert.ok(a.slots.every(s=>s.startAt>now && +s.endAt-+s.startAt===1800000 && s.published && s.activeAppointmentId===null));
+});
+
+test('demo patients have stable distinct identifiers and synthetic contact data',()=>{
+ const {demoPatients}=require('../server/demo-patients.cjs');
+ const now=new Date('2026-12-21T00:00:00Z');
+ const records=demoPatients(now);
+ assert.equal(records.length,24);
+ assert.equal(new Set(records.map(p=>p.patientId)).size,24);
+ assert.equal(new Set(records.map(p=>p.identityKey)).size,24);
+ assert.deepEqual(records,demoPatients(now));
+ assert.ok(records.every(p=>p.demo && /^000/.test(p.phone) && !p.accountId));
 });

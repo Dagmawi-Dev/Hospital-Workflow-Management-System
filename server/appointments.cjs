@@ -88,6 +88,28 @@ function createAppointmentStore(db, transact) {
         return {doctors:result.upsertedCount,slots:availability.upsertedCount};
       });
     },
+    async seedDemoAppointments(actor) {
+      const demoIds=require('./demo-patients.cjs').demoPatients().slice(0,6).map(p=>p.patientId);
+      let count=0;
+      for(let i=0;i<demoIds.length;i++){
+        count+=await transact(async session=>{
+          const now=new Date(),patient=await patients.findOne({patientId:demoIds[i],demo:true},{session});
+          if(!patient||await appointments.findOne({patientId:demoIds[i]},{session}))return 0;
+          const slot=await slots.findOne({demo:true,published:true,activeAppointmentId:null,startAt:{$gt:new Date(+now+3600000)}},{session,sort:{startAt:1}});
+          if(!slot)return 0;
+          const doctor=await doctors.findOne({doctorId:slot.doctorId,demo:true,active:true},{session});
+          if(!doctor)return 0;
+          const appointmentId=id('A'),claim=await slots.updateOne({slotId:slot.slotId,activeAppointmentId:null,published:true},{$set:{activeAppointmentId:appointmentId,updatedAt:now}},{session});
+          if(!claim.matchedCount)return 0;
+          const record={appointmentId,patientId:patient.patientId,patientName:patient.fullName,doctorId:doctor.doctorId,doctorName:doctor.fullName,slotId:slot.slotId,startAt:slot.startAt,endAt:slot.endAt,channel:'walk-in',status:'pending',active:true,demo:true,requestedBy:actor,pendingExpiresAt:new Date(Math.min(+slot.startAt,+now+86400000)),createdAt:now,updatedAt:now};
+          await appointments.insertOne(record,{session});await notify(record,'pending',now,session);await writeEvent('demo-appointment-seed',actor,appointmentId,now,session);
+          const status=['approved','approved','pending','pending','rejected','cancelled'][i];
+          if(status!=='pending')await change(record,status,actor,now,session);
+          return 1;
+        });
+      }
+      return {appointments:count};
+    },
     async createDoctor(fields, event) {
       try {
         return await transact(async session => {
@@ -117,8 +139,8 @@ function createAppointmentStore(db, transact) {
     },
     async listDoctors({ specialty, search, cursor, admin }) {
       const filter = { active: true, specialty: { $exists: true } };
-      if (specialty) filter.specialty = { $regex: '^' + regex(specialty) + '$', $options: 'i' };
-      if (search) filter.$or = ['fullName', 'specialty'].map(key => ({ [key]: { $regex: regex(search), $options: 'i' } }));
+      if (specialty) filter.specialty = { $regex: '^' + regex(specialty), $options: 'i' };
+      if (search) filter.$or = ['fullName', 'specialty'].map(key => ({ [key]: { $regex: '(^|\\s)' + regex(search), $options: 'i' } }));
       const result = await page(doctors, filter, 'doctorId', cursor, { _id: 0 });
       return { ...result, items: result.items.map(doc => doctorView(doc, admin)) };
     },
