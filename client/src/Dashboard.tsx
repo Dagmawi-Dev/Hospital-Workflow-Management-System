@@ -30,15 +30,15 @@ export function Dashboard({api,patient,onNavigate,onSpecialty,onExpired}:{api:Ap
   const recent=(updates||[]).slice().sort((a,b)=>(b.createdAt||b.startAt).localeCompare(a.createdAt||a.startAt)).slice(0,3);
   return <div className="patient-dashboard">
     <section className="portal-hero">
-      <div><h2>Welcome{patient?.fullName?', '+patient.fullName.split(' ')[0]:''}.</h2><p>Book your next appointment or check your upcoming visits.</p><button onClick={()=>onNavigate('doctors')}>Find a doctor <PortalIcon name="arrow"/></button></div>
-      
+      <div><h2>Welcome{patient?.fullName?', '+patient.fullName.split(' ')[0]:''}.</h2><p>Find your doctor and manage your appointments in one place.</p><button onClick={()=>onNavigate('doctors')}>Find a doctor <PortalIcon name="arrow"/></button></div>
+      <img src="/auth-login.webp" alt="" />
     </section>
     {error && <div className="error" role="alert">{error} <button className="secondary" onClick={()=>setRefresh(x=>x+1)}>Try again</button></div>}
     <div className="portal-stats">{[{label:'Upcoming confirmed',count:upcoming.length,icon:'appointments'},{label:'Pending requests',count:pending.length,icon:'clock'},{label:'All appointments',count:bookings?.length||0,icon:'check'}].map(s=><button key={s.label} className="portal-stat" onClick={()=>onNavigate('appointments')}><span className="portal-icon"><PortalIcon name={s.icon}/></span><strong>{bookings?s.count:'—'}</strong><span>{s.label}</span></button>)}</div>
     <div className="portal-section"><div className="portal-heading"><h2>Next appointment</h2><button className="text-action" onClick={()=>onNavigate('appointments')}>View all →</button></div>
       {upcoming[0]?<div className="portal-next"><span className="portal-icon"><PortalIcon name="doctors"/></span><div><strong>{upcoming[0].doctorName}</strong><p>{fmt(upcoming[0].startAt)}</p></div><span className="appointment-status status-approved">Approved</span></div>:<div className="portal-empty"><PortalIcon name="appointments"/><p>{bookings?'No upcoming confirmed appointments.':error?'Appointment overview unavailable.':'Loading appointments…'}</p><button className="secondary" onClick={()=>onNavigate('doctors')}>Browse doctors</button></div>}
     </div>
-    <div className="portal-section"><div className="portal-heading"><h2>Doctor specialties</h2><button className="text-action" onClick={()=>onNavigate('doctors')}>See all →</button></div><div className="specialty-grid">{specialties.map((s,i)=><button key={s} onClick={()=>onSpecialty(s)}><span aria-hidden="true">{specialtyIcons[i]}</span>{s}</button>)}</div></div>
+    <div className="portal-section"><div className="portal-heading"><h2>Explore specialties</h2><button className="text-action" onClick={()=>onNavigate('doctors')}>See all →</button></div><div className="specialty-grid">{specialties.map((s,i)=><button key={s} onClick={()=>onSpecialty(s)}><span aria-hidden="true">{specialtyIcons[i]}</span>{s}</button>)}</div></div>
     <div className="portal-section"><div className="portal-heading"><h2>Recent activity</h2><button className="text-action" onClick={()=>onNavigate('notifications')}>View all →</button></div>{recent.length?recent.map(n=><div className="portal-next" key={n.notificationId}><span className="portal-icon"><PortalIcon name="notifications"/></span><div><strong>Appointment {n.status}</strong><p>{n.doctorName} · {fmt(n.startAt)}</p></div></div>):<p>{updates?'No appointment updates yet.':error?'Updates unavailable.':'Loading updates…'}</p>}</div>
   </div>
 }
