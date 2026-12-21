@@ -1,3 +1,4 @@
+import {useState,useEffect} from 'react';
 import type { ReactNode } from 'react';
 import './landing.css';
 
@@ -36,13 +37,16 @@ const roles: { icon: Symbol; label: string; text: string; bullets: string[] }[] 
 ];
 
 export function Landing({ brand, onSignIn, onRegister }: Props) {
+  const [menuOpen,setMenuOpen]=useState(false);
+  useEffect(()=>{if(!menuOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMenuOpen(false);document.getElementById('landing-menu-toggle')?.focus();}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[menuOpen]);
   return <div className="th-landing" id="top">
     <a className="th-skip" href="#main-content">Skip to content</a>
     <header className="th-header">
-      <nav className="th-container th-nav" aria-label="Main navigation">
+      <nav className={'th-container th-nav'+(menuOpen?' menu-open':'')} aria-label="Main navigation">
         <a className="brand-home th-brand" href="#top" aria-label="TenaHub home">{brand}</a>
-        <div className="th-nav-links">
-          <a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#portals">Portals</a>
+        <button className="mobile-menu-toggle" id="landing-menu-toggle" type="button" aria-label={menuOpen?'Close navigation':'Open navigation'} aria-expanded={menuOpen} aria-controls="landing-menu" onClick={()=>setMenuOpen(v=>!v)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{menuOpen?<path d="m6 6 12 12M18 6 6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
+        <div className="th-nav-links" id="landing-menu" onClick={()=>setMenuOpen(false)}>
+          <a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#portals">Portals</a><button type="button" className="th-menu-login" onClick={onSignIn}>Sign in</button>
         </div>
         <div className="th-nav-actions">
           <button className="th-text-button" onClick={onSignIn}>Login</button>
@@ -65,9 +69,9 @@ export function Landing({ brand, onSignIn, onRegister }: Props) {
           </div>
           <div className="th-hero-art">
             <div className="th-image-shell">
-              <div className="th-care-scene" role="img" aria-label="Sculptural blue appointment calendar with a stethoscope and medical cross">
+              <div className="th-care-scene" role="img" aria-label="Sculptural green appointment calendar with a stethoscope and medical cross">
   <div className="th-plinth"/><div className="th-calendar"><div className="th-calendar-top"><i/><i/></div><div className="th-calendar-grid">{Array.from({length:12},(_,i)=><span key={i} className={i===6?'chosen':''}>{i===6?<Icon name="check" size={22}/>:null}</span>)}</div></div>
-  <svg className="th-stethoscope" viewBox="0 0 260 210" fill="none" aria-hidden="true"><path d="M42 23v42c0 42 75 42 75 0V23M79 96v36c0 61 118 61 118 0v-19" stroke="#203d69" strokeWidth="15" strokeLinecap="round"/><path d="M42 23v42c0 42 75 42 75 0V23M79 96v36c0 61 118 61 118 0v-19" stroke="#779bd1" strokeWidth="7" strokeLinecap="round"/><path d="M42 23h12m51 0h12" stroke="#eaf2ff" strokeWidth="18" strokeLinecap="round"/><circle cx="197" cy="104" r="23" fill="#c5d7ef" stroke="#587cad" strokeWidth="7"/><circle cx="197" cy="104" r="13" fill="#f4f8ff"/></svg>
+  <svg className="th-stethoscope" viewBox="0 0 260 210" fill="none" aria-hidden="true"><path d="M42 23v42c0 42 75 42 75 0V23M79 96v36c0 61 118 61 118 0v-19" stroke="#206956" strokeWidth="15" strokeLinecap="round"/><path d="M42 23v42c0 42 75 42 75 0V23M79 96v36c0 61 118 61 118 0v-19" stroke="#77d1b9" strokeWidth="7" strokeLinecap="round"/><path d="M42 23h12m51 0h12" stroke="#effaf7" strokeWidth="18" strokeLinecap="round"/><circle cx="197" cy="104" r="23" fill="#c6eee3" stroke="#408270" strokeWidth="7"/><circle cx="197" cy="104" r="13" fill="#f6fdfb"/></svg>
   <div className="th-med-cross"><span>+</span></div>
 </div>
             </div>
@@ -128,3 +132,4 @@ export function Landing({ brand, onSignIn, onRegister }: Props) {
     </footer>
   </div>;
 }
+
