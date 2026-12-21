@@ -255,12 +255,14 @@ test('Sprint 1: inactive accounts, denied audit resilience, reception workflows,
     fullName: 'Marta Updated', phone: '0922334456', birthDate: '1998-08-20',
   }, rCookie)).status, 200);
 
-  // Admin audit access
+  // Admin audit access (including permitted and denied sign-in events)
   const aLogin = await req('/api/session', 'POST', { email: 'admin@example.test', password });
   const aCookie = aLogin.headers.get('set-cookie').split(';')[0];
   assert.equal((await req('/api/audit', 'GET', undefined, rCookie)).status, 403);
   const events = await (await req('/api/audit', 'GET', undefined, aCookie)).json();
   assert.ok(events.length >= 4);
+  assert.ok(events.some(e => e.action === 'sign-in' && e.outcome === 'denied'));
+  assert.ok(events.some(e => e.action === 'sign-in' && e.outcome === 'permitted' && e.actor === 'admin-1'));
 
   // Denied request remains denied even if audit write fails
   const originalEvent = store.event;
@@ -269,5 +271,18 @@ test('Sprint 1: inactive accounts, denied audit resilience, reception workflows,
   assert.equal((await req('/api/me/patient', 'PATCH', { role: 'admin' }, pCookie)).status, 400);
   assert.equal((await req(`/api/patients/${marta.patientId}`, 'PATCH', { role: 'admin' }, rCookie)).status, 400);
   store.event = originalEvent;
-});
 
+  // Session expiry and mid-session account deactivation immediately revoke access
+  for (const sessionRecord of store.sessions.values()) {
+    if (sessionRecord.accountId === 'recep-1') {
+      sessionRecord.expiresAt = new Date(Date.now() - 1000);
+    }
+  }
+  assert.equal((await req('/api/session', 'GET', undefined, rCookie)).status, 401);
+  assert.equal((await req(`/api/patients/${marta.patientId}`, 'GET', undefined, rCookie)).status, 401);
+
+  const pAcct = [...store.accounts.values()].find(a => a.email === 'patient1@example.test');
+  pAcct.active = false;
+  assert.equal((await req('/api/session', 'GET', undefined, pCookie)).status, 401);
+  assert.equal((await req('/api/me/patient', 'GET', undefined, pCookie)).status, 401);
+});

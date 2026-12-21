@@ -151,7 +151,9 @@ async function scenario(t, db, transact) {
   await expect(404,loser,ap+'/cancel','POST',{});
   await expect(200,'admin',ap+'/decision','PATCH',{decision:'approved'});
   await expect(409,'admin',ap+'/decision','PATCH',{decision:'rejected'});
-  assert.equal((await expect(200,winner,'/me/appointment-notifications')).items.length,2);
+  const p1Notifs=await expect(200,winner,'/me/appointment-notifications');
+  assert.equal(p1Notifs.items.length,2);
+  assert.ok(p1Notifs.items.every(n=>Boolean(n.createdAt)));
   assert.equal((await expect(200,loser,'/me/appointment-notifications')).items.length,0);
   assert.equal((await expect(200,'admin','/appointments?status=approved')).items.length,1);
   await expect(200,winner,ap+'/cancel','POST',{});
