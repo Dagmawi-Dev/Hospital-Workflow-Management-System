@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { digest } = require('./security.cjs');
 
-const patientFields = { _id: 0, patientId: 1, fullName: 1, phone: 1, birthDate: 1, gender: 1, photo: 1 };
+const patientFields = { _id: 0, patientId: 1, fullName: 1, phone: 1, birthDate: 1, gender: 1, photo: 1, address: 1, emergencyContact: 1 };
 function lookupFields(fields) {
   const nameKey = fields.fullName.normalize('NFKC').toLowerCase();
   return { ...fields, nameKey, identityKey: digest(JSON.stringify([nameKey, fields.phone, fields.birthDate])) };
@@ -106,3 +106,4 @@ function createStore(client, db) {
 }
 
 module.exports = { createStore };
+

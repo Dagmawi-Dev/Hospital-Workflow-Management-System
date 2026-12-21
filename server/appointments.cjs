@@ -71,6 +71,23 @@ function createAppointmentStore(db, transact) {
         notifications.createIndex({ patientId: 1, notificationId: 1 }),
       ]);
     },
+    async seedDemoDoctors(actor) {
+      const now = new Date();
+      const records = require('./demo-doctors.cjs').demoRecords(now);
+      return transact(async session => {
+        const result = await doctors.bulkWrite(records.doctors.map(doc=>({
+          updateOne:{filter:{doctorId:doc.doctorId},update:{$setOnInsert:doc},upsert:true}
+        })),{session});
+        const active = await doctors.find({demo:true,active:true,doctorId:{$in:records.doctors.map(d=>d.doctorId)}},{session,projection:{doctorId:1}}).toArray();
+        const ids = new Set(active.map(d=>d.doctorId));
+        const candidates = records.slots.filter(slot=>ids.has(slot.doctorId));
+        const availability = candidates.length ? await slots.bulkWrite(candidates.map(slot=>({
+          updateOne:{filter:{doctorId:slot.doctorId,startAt:slot.startAt},update:{$setOnInsert:slot},upsert:true}
+        })),{session}) : {upsertedCount:0};
+        if (result.upsertedCount || availability.upsertedCount) await writeEvent('demo-doctor-seed',actor,null,now,session);
+        return {doctors:result.upsertedCount,slots:availability.upsertedCount};
+      });
+    },
     async createDoctor(fields, event) {
       try {
         return await transact(async session => {
@@ -207,3 +224,4 @@ function createAppointmentStore(db, transact) {
 }
 
 module.exports = { createAppointmentStore };
+

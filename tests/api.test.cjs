@@ -164,7 +164,7 @@ test('patient edits use session ownership and reject protected fields and invali
     body: JSON.stringify({ phone: '0911000001', ...data }),
   });
   assert.equal((await patch({}, false)).status, 401);
-  for (const field of ['accountId', 'patientId', 'fullName', 'birthDate', 'role']) {
+  for (const field of ['accountId', 'patientId', 'birthDate', 'role']) {
     assert.equal((await patch({ [field]: 'other' })).status, 400);
   }
   assert.equal((await patch({ gender: 'unexpected' })).status, 400);
@@ -175,6 +175,10 @@ test('patient edits use session ownership and reject protected fields and invali
   assert.equal(edits[0].id, 'own');
   assert.deepEqual(edits[0].changes, { phone: '0911000001', gender: 'Female', photo: '' });
   assert.equal(edits[0].event.action, 'self-update');
+  assert.equal((await patch({ fullName: 'Updated Name', address: 'Addis Ababa', emergencyContact: 'Demo contact' })).status, 200);
+  assert.equal(edits[1].changes.fullName, 'Updated Name');
+  assert.equal(edits[1].changes.address, 'Addis Ababa');
+  assert.equal((await patch({ address: 'x'.repeat(201) })).status, 400);
   assert.ok(audit.every(e => e.outcome === 'denied'));
 });
 
@@ -262,7 +266,8 @@ test('Sprint 1: inactive accounts, denied audit resilience, reception workflows,
   const originalEvent = store.event;
   store.event = async () => { throw new Error('Audit storage unavailable'); };
   assert.equal((await req('/api/session', 'POST', { email: 'admin@example.test', password: 'wrong' })).status, 401);
-  assert.equal((await req('/api/me/patient', 'PATCH', { fullName: 'Hacked' }, pCookie)).status, 400);
+  assert.equal((await req('/api/me/patient', 'PATCH', { role: 'admin' }, pCookie)).status, 400);
   assert.equal((await req(`/api/patients/${marta.patientId}`, 'PATCH', { role: 'admin' }, rCookie)).status, 400);
   store.event = originalEvent;
 });
+
