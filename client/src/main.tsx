@@ -92,6 +92,8 @@ function accountUrl(view: View) {
 
 function App() {
   const confirm=useConfirm();
+  const [menuOpen,setMenuOpen]=useState(false);
+  useEffect(()=>{if(!menuOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMenuOpen(false);document.getElementById('workspace-menu-toggle')?.focus();}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[menuOpen]);
   const [role, setRole] = useState<Role | null>(null);
   const [view, setView] = useState<View>(publicView);
   const [doctorSpecialty, setDoctorSpecialty] = useState('');
@@ -127,6 +129,7 @@ function App() {
 
   async function show(view: View) {
     if (profileDirty && !await confirm('Discard unsaved profile changes?','Discard changes','Discard')) return;
+    setMenuOpen(false);
     setProfileDirty(false);
     if (view === 'doctors') setDoctorSpecialty('');
     if (!role && view !== publicView()) history.pushState(null, '', accountUrl(view));
@@ -354,9 +357,10 @@ function App() {
   if (!role) return <Landing brand={brand} onSignIn={() => show('home')} onRegister={() => show('signup')} />;
 
   return <div className={'workspace-layout' + (role === 'patient' ? ' patient-portal' : ' staff-portal')}>
-    <aside className="workspace-sidebar">
+    <aside className={'workspace-sidebar'+(menuOpen?' menu-open':'')}>
       <div className="sidebar-brand">{brand}<span className="workspace-name">{workspace}</span></div>
-      <nav className="sidebar-nav" aria-label="Workspace navigation">
+      <button type="button" className="mobile-menu-toggle" id="workspace-menu-toggle" aria-label={menuOpen?'Close navigation':'Open navigation'} aria-expanded={menuOpen} aria-controls="workspace-menu" onClick={()=>setMenuOpen(v=>!v)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">{menuOpen?<path d="m6 6 12 12M18 6 6 18"/>:<path d="M4 6h16M4 12h16M4 18h16"/>}</svg></button>
+      <nav id="workspace-menu" className="sidebar-nav" aria-label="Workspace navigation">
         {(role==='reception'||role==='admin')&&<button className="nav-item" aria-current={view==='home'?'page':undefined} onClick={()=>show('home')}><PortalIcon name="home"/>Overview</button>}
         {role === 'reception' && <>
           <button className="nav-item" aria-current={['patients','profile','edit'].includes(view) ? 'page' : undefined} disabled={busy} onClick={() => show('patients')}><PortalIcon name="profile"/>Patient directory</button>
@@ -371,7 +375,7 @@ function App() {
         </>}
         {role === 'patient' && <button className="nav-item" aria-current={['profile','edit'].includes(view) ? 'page' : undefined} onClick={() => show('profile')}><PortalIcon name="profile"/><span>My profile</span></button>}
       </nav>
-      <button className="secondary sign-out" onClick={signOut} disabled={busy}>Sign out</button>
+      <button className="secondary sign-out" onClick={()=>{setMenuOpen(false);void signOut()}} disabled={busy}>Sign out</button>
     </aside>
     <main className="workspace-main">
       <h1>{title}</h1>
