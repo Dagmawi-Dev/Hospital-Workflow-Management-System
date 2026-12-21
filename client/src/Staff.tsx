@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {PortalIcon} from './Dashboard';
-import {Feedback,Modal,useConfirm} from './Dialogs';
+import {Feedback,Modal} from './Dialogs';
 type Api=<T>(path:string,method?:string,body?:object)=>Promise<T>;
 type Count={_id:string;count:number};
 type Overview={patientCount:number;doctorCount:number;specialtyCount:number;todayCount:number;pending:number;status?:Count[];days?:Count[];bySpecialty?:Count[]};
@@ -33,7 +33,7 @@ function Charts({data}:{data:Overview}){
  <section className="staff-card specialty-chart"><h2>Appointments by specialty</h2>{data.bySpecialty?.length?data.bySpecialty.map(d=><div className="bar-row" key={d._id}><span>{d._id}</span><div><i style={{width:100*d.count/Math.max(...data.bySpecialty!.map(v=>v.count))+'%'}}/></div><strong>{d.count}</strong></div>):<p>No appointments to display.</p>}</section></div>
 }
 export function StaffHome({api,role,onNavigate,onSelect}:{api:Api;role:string;onNavigate:(v:'patients'|'register'|'doctors'|'appointments'|'audit'|'users')=>void;onSelect:(id:string)=>void}){
- const {data,error,loading,refresh}=useLoad<Overview>(api,'/staff/overview');const confirm=useConfirm();const [message,setMessage]=useState(''),[seedBusy,setSeedBusy]=useState(false),[seedError,setSeedError]=useState(false);
+ const {data,error,loading}=useLoad<Overview>(api,'/staff/overview');
  const admin=role==='admin';
  return <div className="staff-dashboard"><section className="staff-hero"><div><h2>{admin?'Hospital overview':'Good to see you'}</h2><p>{admin?'Monitor appointments, medical staff and system activity.':'Manage patient records and coordinate appointments.'}</p></div><button onClick={()=>onNavigate(admin?'doctors':'register')}>{admin?'Manage doctors':'Register patient'} →</button></section>
  {error&&<Feedback error message={error}/>}
@@ -42,7 +42,7 @@ export function StaffHome({api,role,onNavigate,onSelect}:{api:Api;role:string;on
  {admin&&data&&<Charts data={data}/>}
  {!admin&&<PatientSearch api={api} onSelect={onSelect} onRegister={()=>onNavigate('register')}/>}
  <section className="staff-card"><h2>Quick actions</h2><div className="staff-quick">{(admin?[['doctors','Manage doctors'],['appointments','Review appointments'],['users','User accounts'],['audit','Activity log']]:[['patients','Patient directory'],['register','New registration'],['doctors','Doctor availability'],['appointments','Patient appointments']]).map(([v,label])=><button className="secondary" key={v} onClick={()=>onNavigate(v as 'doctors')}>{label} →</button>)}</div></section>
- {admin&&<section className="staff-card"><h2>Demonstration data</h2><p>Add 24 fictional patients and up to six example appointments using available demo slots. Existing records are preserved.</p><button disabled={seedBusy} onClick={async()=>{if(!await confirm('Add fictional patient records? Existing data will be preserved.','Add demo patients','Add patients'))return;setSeedBusy(true);setSeedError(false);try{const r=await api<{patients:number}>('/patients/demo-seed','POST',{});const a=await api<{appointments:number}>('/appointments/demo-seed','POST',{});setMessage(r.patients+' patients and '+a.appointments+' appointments added.');refresh()}catch(e){setSeedError(true);setMessage(e instanceof Error?e.message:'Failed to seed patients.')}finally{setSeedBusy(false)}}}>{seedBusy?'Adding…':'Add demo patients'}</button>{message&&<Feedback message={message} error={seedError}/>}</section>}</div>
+ </div>
 }
 export function AuditHistory({api}:{api:Api}){
  const {data,error,loading,refresh}=useLoad<Audit[]>(api,'/audit');const [q,setQ]=useState(''),[outcome,setOutcome]=useState('all'),[selected,setSelected]=useState<Audit|null>(null);

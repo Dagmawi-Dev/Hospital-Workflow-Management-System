@@ -11,6 +11,7 @@ type Notification = { notificationId: string; doctorName: string; startAt: strin
 type Page<T> = { items: T[]; nextCursor: string | null };
 type Selected = { patientId: string; fullName: string };
 const format = (date: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Addis_Ababa', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+const human = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const empty = <T,>(): Page<T> => ({ items: [], nextCursor: null });
 
 export function Appointments({ role, api, selected, view, initialSpecialty = '', onSessionExpired }: {
@@ -34,7 +35,7 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const eligible = !reception || !!selected;
-  const historyPath = admin ? '/appointments?status=' + status : reception ? '/patients/' + selected?.patientId + '/appointments?' : '/me/appointments?';
+  const historyPath = admin ? '/appointments' + (status === 'all' ? '' : '?status=' + status) : reception ? '/patients/' + selected?.patientId + '/appointments?' : '/me/appointments?';
   const pageUrl = (path: string, cursor?: string | null) => path + (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : '');
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(''); setNotice('');
@@ -79,6 +80,7 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
     });
   }
   const next = (cursor: string | null, fn: (cursor: string) => Promise<void>) => cursor && <button className="secondary" disabled={busy} onClick={() => void run(() => fn(cursor))}>Next page</button>;
+  const visibleHistory = [...history.items].filter(a=>admin||status==='all'||a.status===status).sort((a,b)=>b.startAt.localeCompare(a.startAt));
   return <div className="appointment-workspace">
     {reception && <p className="notice" role="status">{selected ? 'Verified patient: ' + selected.fullName + ' · ' + selected.patientId : 'Open the patient profile from Patient directory before assisted booking or history.'}</p>}
     {error && <Feedback error message={error}/>}
@@ -130,14 +132,18 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
       </section>}
     </>}
     {view === 'appointments' && eligible && <>
-      {!admin && <label>Filter appointments<select value={status} onChange={e=>setStatus(e.target.value)}>{['all','pending','approved','rejected','cancelled','expired'].map(v=><option key={v}>{v}</option>)}</select></label>}
-      {admin && <div className="actions"><label>Status<select value={status} onChange={e => setStatus(e.target.value)} disabled={busy}>{['pending','approved','rejected','cancelled','expired'].map(v => <option key={v}>{v}</option>)}</select></label>
-        <button className="secondary" disabled={busy} onClick={() => void run(async () => { const result = await api<{count:number}>('/appointments/expire','POST',{}); await loadHistory(); setNotice(result.count + ' expired requests released.'); })}>Process expired holds</button></div>}
-      <button className="secondary" disabled={busy} onClick={() => void run(() => loadHistory())}>Refresh appointments</button>
-      {[...history.items].filter(a=>admin||status==='all'||a.status===status).sort((a,b)=>b.startAt.localeCompare(a.startAt)).map(a => <article className="appointment-card" key={a.appointmentId}>
-        <div><strong>{a.doctorName}</strong>{a.demo&&<small className="demo-tag">Demo appointment</small>}<span className={'appointment-status status-' + a.status}>{a.status}</span></div>
-        <p>{format(a.startAt)} · {a.channel}</p>{admin && <p>{a.patientName} · {a.patientId}</p>}
-        {a.status === 'pending' && <p>Hold expires: {format(a.pendingExpiresAt)}</p>}
+      <section className="appointment-toolbar">
+        <div className="appointment-toolbar-heading"><span className="appointment-tool-icon"><PortalIcon name="appointments"/></span><div><h2>{admin?'Appointment requests':'Appointment history'}</h2><p>{admin?'Review bookings, approve or reject requests, and manage reserved time slots.':'Track requests, confirmed bookings and past appointments.'}</p></div></div>
+        <div className="appointment-toolbar-controls">
+          <label className="appointment-filter">Status<select value={status} onChange={e=>{setHistory(empty());setStatus(e.target.value)}} disabled={busy}>{['all','pending','approved','rejected','cancelled','expired'].map(v=><option key={v} value={v}>{v==='all'?'All statuses':human(v)}</option>)}</select></label>
+          <button className="secondary" disabled={busy} onClick={()=>void run(()=>loadHistory())}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" strokeLinecap="round" strokeLinejoin="round"/></svg>Refresh</button>
+          {admin&&<button className="secondary release-reservations" disabled={busy} onClick={async()=>{if(!await confirm('Release expired pending reservations so other patients can book those time slots. Confirmed bookings are not affected.','Release expired reservations','Release reservations'))return;void run(async()=>{const result=await api<{count:number}>('/appointments/expire','POST',{});await loadHistory();setNotice(result.count===0?'No expired reservations to release.':result.count+' expired reservation'+(result.count===1?'':'s')+' released.');})}}><PortalIcon name="clock"/>Release expired reservations</button>}
+        </div>
+        {admin&&<p className="reservation-help"><PortalIcon name="clock"/><span>Expired pending requests temporarily reserve a time slot. Release them to make those slots available for booking again.</span></p>}
+      </section>
+      {visibleHistory.map(a => <article className="appointment-card appointment-record" key={a.appointmentId}>
+        <div><div className="appointment-record-title"><span className="appointment-tool-icon"><PortalIcon name="doctors"/></span><div><strong>{a.doctorName}</strong>{a.demo&&<small className="demo-tag">Demo appointment</small>}</div></div><span className={'appointment-status status-' + a.status}>{human(a.status)}</span></div>
+        <div className="appointment-record-details"><p><PortalIcon name="appointments"/>{format(a.startAt)}</p><p><span className="appointment-detail-label">Booking channel</span>{human(a.channel)}</p>{admin&&<p><span className="appointment-detail-label">Patient</span>{a.patientName || a.patientId}{a.patientName&&<small>{a.patientId}</small>}</p>}{a.status==='pending'&&<p><span className="appointment-detail-label">Reservation expires</span>{format(a.pendingExpiresAt)}</p>}</div>
         <div className="actions">
           {admin && a.status === 'pending' && ['approved','rejected'].map(decision => <button key={decision} disabled={busy || new Date(a.pendingExpiresAt) <= new Date()} className={decision === 'rejected' ? 'secondary' : ''} onClick={async () => { if(!await confirm('Change this appointment to '+decision+'?','Appointment decision',decision==='approved'?'Approve':'Reject'))return;void run(async () => {
             await api('/appointments/' + a.appointmentId + '/decision','PATCH',{decision}); await loadHistory(); setNotice('Appointment ' + decision + '.');
@@ -147,7 +153,7 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
           }}>Cancel appointment</button>}
         </div>
       </article>)}
-      {!busy && !history.items.length && <p>No appointments found.</p>}
+      {!busy && !visibleHistory.length && !error && <div className="appointment-empty"><span className="appointment-tool-icon"><PortalIcon name="appointments"/></span><strong>{status==='all'?'No appointments yet':'No '+status+' appointments'}</strong><p>{status==='all'?'Appointments will appear here when requests are submitted.':history.nextCursor?'Try another status or check the next page.':'Choose another status to see other appointment requests.'}</p>{status!=='all'&&<button className="secondary" onClick={()=>{setHistory(empty());setStatus('all')}}>View all appointments</button>}</div>}
       {next(history.nextCursor,loadHistory)}
     </>}
     {view === 'notifications' && <>
