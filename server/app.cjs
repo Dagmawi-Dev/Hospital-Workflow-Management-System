@@ -130,17 +130,15 @@ function createApp(store, { secure = true } = {}) {
   app.patch('/api/me/patient', async (req, res) => {
     const actor = await access(req, 'patient', 'self-update');
     const body = input(req);
-    if (Object.keys(body).some(key => !['phone', 'gender', 'photo'].includes(key))) {
+    if (Object.keys(body).some(key => !['fullName', 'phone', 'gender', 'photo', 'address', 'emergencyContact'].includes(key))) {
       await recordDeniedEvent('self-update', actor._id);
-      throw new HttpError(400, 'Only phone, gender and photo can be changed here.');
+      throw new HttpError(400, 'Only personal and contact details can be changed here. Contact reception to correct date of birth.');
     }
     const current = await store.patient({ accountId: actor._id });
     if (!current) throw new HttpError(404, 'Patient profile was not found.');
-    const { fullName, birthDate } = current;
-    const { phone, gender, photo } = patientFields({ fullName, birthDate, ...body });
-    const changes = { phone };
-    if (gender !== undefined) changes.gender = gender;
-    if (photo !== undefined) changes.photo = photo;
+    const validated = patientFields({ ...current, ...body });
+    const changes = Object.fromEntries(Object.keys(body).map(key => [key, validated[key]]));
+    if (!Object.keys(changes).length) throw new HttpError(400, 'No changes supplied.');
     const saved = await store.updateOwn(actor._id, changes, event('self-update', 'permitted', actor._id));
     if (!saved) throw new HttpError(404, 'Patient profile was not found.');
     res.json(saved);
@@ -170,7 +168,7 @@ function createApp(store, { secure = true } = {}) {
     const patientId = req.params.patientId;
     if (!patientIdPattern.test(patientId)) throw new HttpError(404, 'Patient profile was not found.');
     const body = input(req);
-    if (Object.keys(body).some(key => !['fullName', 'phone', 'birthDate', 'photo', 'gender'].includes(key))) {
+    if (Object.keys(body).some(key => !['fullName', 'phone', 'birthDate', 'photo', 'gender', 'address', 'emergencyContact'].includes(key))) {
       await recordDeniedEvent('patient-update', actor._id, patientId);
       throw new HttpError(400, 'Only basic profile details can be corrected.');
     }
@@ -199,6 +197,11 @@ function createApp(store, { secure = true } = {}) {
   async function ownPatient(actor) { return found(await store.patient({ accountId: actor._id })); }
   async function selectedPatient(value) { return found(await store.patient({ patientId: validId(value, patientIdPattern) })); }
 
+  app.post('/api/doctors/demo-seed', async (req,res) => {
+    const actor = await access(req,'admin','demo-doctor-seed');
+    only(input(req), []);
+    res.json(await store.seedDemoDoctors(actor._id));
+  });
   app.post('/api/doctors', async (req,res) => {
     const actor = await access(req,'admin','doctor-registration');
     res.status(201).json(await store.createDoctor(doctorFields(input(req)),event('doctor-registration','permitted',actor._id)));
@@ -311,3 +314,4 @@ function createApp(store, { secure = true } = {}) {
 }
 
 module.exports = { createApp };
+

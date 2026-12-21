@@ -275,3 +275,17 @@ test('Sprint 2 full store authentication, registration, booking and status histo
   await request('patient','/logout','POST',{},204);
   await request('patient','/me/appointments','GET',undefined,401);
 });
+
+
+test('fictional doctor seed is deterministic, diverse and future-only', () => {
+  const { demoRecords } = require('../server/demo-doctors.cjs');
+  const now = new Date('2026-12-21T05:00:00Z');
+  const a = demoRecords(now), b = demoRecords(now);
+  assert.deepEqual(a,b);
+  assert.equal(a.doctors.length,12);
+  assert.equal(new Set(a.doctors.map(d=>d.specialty)).size,8);
+  assert.equal(a.slots.length,252);
+  assert.equal(new Set(a.slots.map(s=>s.slotId)).size,252);
+  assert.ok(a.doctors.every(d=>d.demo && !d.accountId && /^D-[a-f0-9-]{36}$/.test(d.doctorId)));
+  assert.ok(a.slots.every(s=>s.startAt>now && +s.endAt-+s.startAt===1800000 && s.published && s.activeAppointmentId===null));
+});

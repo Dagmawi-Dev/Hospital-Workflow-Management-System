@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { PortalIcon, specialties, specialtyIcons } from './Dashboard';
 
 type Api = <T>(path: string, method?: string, body?: object) => Promise<T>;
-type Doctor = { doctorId: string; fullName: string; specialty: string; accountId?: string };
+type Doctor = { doctorId: string; fullName: string; specialty: string; accountId?: string; description?: string; demo?: boolean };
 type Slot = { slotId: string; startAt: string; endAt: string; published: boolean; activeAppointmentId?: string | null };
 type Appointment = { appointmentId: string; patientId: string; patientName?: string; doctorName: string; startAt: string; status: string; channel: string; pendingExpiresAt: string };
-type Notification = { notificationId: string; doctorName: string; startAt: string; status: string };
+type Notification = { notificationId: string; doctorName: string; startAt: string; status: string; createdAt?: string };
 type Page<T> = { items: T[]; nextCursor: string | null };
 type Selected = { patientId: string; fullName: string };
 const format = (date: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Addis_Ababa', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
 const empty = <T,>(): Page<T> => ({ items: [], nextCursor: null });
 
-export function Appointments({ role, api, selected, view, onSessionExpired }: {
-  role: string; api: Api; selected: Selected | null; view: 'doctors' | 'appointments' | 'notifications'; onSessionExpired: () => void;
+export function Appointments({ role, api, selected, view, initialSpecialty = '', onSessionExpired }: {
+  role: string; api: Api; selected: Selected | null; initialSpecialty?: string; view: 'doctors' | 'appointments' | 'notifications'; onSessionExpired: () => void;
 }) {
   const admin = role === 'admin';
   const reception = role === 'reception';
@@ -23,9 +24,9 @@ export function Appointments({ role, api, selected, view, onSessionExpired }: {
   const [doctor, setDoctor] = useState<Doctor | null>(null);
   const [edit, setEdit] = useState(false);
   const [q, setQ] = useState('');
-  const [specialty, setSpecialty] = useState('');
+  const [specialty, setSpecialty] = useState(initialSpecialty);
   const [channel, setChannel] = useState('phone');
-  const [status, setStatus] = useState('pending');
+  const [status, setStatus] = useState(role === 'admin' ? 'pending' : 'all');
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,8 +41,8 @@ export function Appointments({ role, api, selected, view, onSessionExpired }: {
       else setError(cause instanceof Error ? cause.message : 'Request failed.');
     } finally { setBusy(false); }
   }
-  async function loadDoctors(cursor?: string | null) {
-    const result = await api<Page<Doctor>>(pageUrl('/doctors?' + new URLSearchParams({ q, specialty }), cursor));
+  async function loadDoctors(cursor?: string | null, filter = specialty) {
+    const result = await api<Page<Doctor>>(pageUrl('/doctors?' + new URLSearchParams({ q, specialty: filter }), cursor));
     setDoctors(result);
   }
   async function loadSlots(doc: Doctor, cursor?: string | null, day = date) {
@@ -60,7 +61,7 @@ export function Appointments({ role, api, selected, view, onSessionExpired }: {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const accountId = String(data.get('accountId') || '').trim();
-    const fields = { fullName: String(data.get('fullName')), specialty: String(data.get('specialty')), accountId: accountId || null };
+    const fields = { fullName: String(data.get('fullName')), specialty: String(data.get('specialty')), description: String(data.get('description') || ''), accountId: accountId || null };
     void run(async () => {
       const saved = await api<Doctor>(edit && doctor ? '/doctors/' + doctor.doctorId : '/doctors', edit ? 'PATCH' : 'POST', fields);
       setDoctor(saved); setEdit(false); await loadDoctors(); await loadSlots(saved); setNotice('Doctor saved.');
@@ -84,19 +85,22 @@ export function Appointments({ role, api, selected, view, onSessionExpired }: {
     {view === 'doctors' && <>
       <form className="sprint-form" onSubmit={e => { e.preventDefault(); void run(() => loadDoctors()); }}>
         <label>Search doctors<input value={q} onChange={e => setQ(e.target.value)} maxLength={120}/></label>
-        <label>Specialty<input value={specialty} onChange={e => setSpecialty(e.target.value)} maxLength={80}/></label>
-        <button disabled={busy}>Search</button>
+        <label>Specialty<input list="specialty-options" value={specialty} onChange={e => setSpecialty(e.target.value)} maxLength={80}/></label>
+        <button disabled={busy}>Search</button><datalist id="specialty-options">{specialties.map(s=><option key={s} value={s}/>)}</datalist>
       </form>
+      {!admin && <div className="specialty-filters" aria-label="Filter by specialty">{['',...specialties].map(s=><button key={s} className="secondary" aria-pressed={specialty===s} disabled={busy} onClick={()=>{setSpecialty(s);setDoctor(null);void run(()=>loadDoctors(null,s));}}>{s||'All specialties'}</button>)}</div>}
+      {admin && <div className="actions"><button className="secondary" disabled={busy} onClick={()=>{if(window.confirm('Add fictional demonstration doctors and seven days of availability? Existing records will not be overwritten.'))void run(async()=>{const r=await api<{doctors:number;slots:number}>('/doctors/demo-seed','POST',{});await loadDoctors();setNotice(r.doctors+' demo doctors and '+r.slots+' slots added.');});}}>Add / refresh demo doctors</button></div>}
       {admin && <button className="secondary" disabled={busy} onClick={() => { setDoctor(null); setEdit(true); setSlots(empty()); }}>Add doctor</button>}
       {admin && edit && <form className="sprint-form" key={doctor?.doctorId ?? 'new'} onSubmit={submitDoctor}>
         <label>Full name<input name="fullName" required maxLength={120} defaultValue={doctor?.fullName}/></label>
         <label>Specialty<input name="specialty" required maxLength={80} defaultValue={doctor?.specialty}/></label>
+        <label>Description (optional)<input name="description" maxLength={280} defaultValue={doctor?.description}/></label>
         <label>Doctor account ID (optional)<input name="accountId" maxLength={64} defaultValue={doctor?.accountId}/></label>
         <div className="actions"><button disabled={busy}>Save doctor</button><button type="button" className="secondary" onClick={() => setEdit(false)}>Cancel</button></div>
       </form>}
       <div className="doctor-grid">{doctors.items.map(doc => <article className="doctor-card" key={doc.doctorId}>
-        <strong>{doc.fullName}</strong><span>{doc.specialty}</span>
-        <button className="secondary" disabled={busy} onClick={() => { setDoctor(doc); setEdit(false); setSlots(empty()); void run(() => loadSlots(doc)); }}>{admin ? 'Manage availability' : 'View availability'}</button>
+        <div className="doctor-avatar" aria-hidden="true">{specialtyIcons[specialties.indexOf(doc.specialty)] || <PortalIcon name="doctors"/>}</div><strong>{doc.fullName}</strong><span className="doctor-specialty">{doc.specialty}</span>{doc.demo && <small className="demo-tag">Demo profile</small>}{doc.description && <p>{doc.description}</p>}
+        <button className="secondary" disabled={busy} onClick={() => { setDoctor(doc); setEdit(false); setDate(''); setSlots(empty()); void run(async()=>{await loadSlots(doc, null, ''); requestAnimationFrame(()=>document.querySelector('.slot-panel')?.scrollIntoView({behavior:'smooth',block:'start'}));}); }}>{admin ? 'Manage availability' : 'View availability'}</button>
       </article>)}</div>
       {!busy && !doctors.items.length && <p>No doctors found.</p>}
       {next(doctors.nextCursor, loadDoctors)}
@@ -112,22 +116,23 @@ export function Appointments({ role, api, selected, view, onSessionExpired }: {
         <div className="slot-list">{[...slots.items].sort((a,b) => a.startAt.localeCompare(b.startAt)).map(slot => <div key={slot.slotId} className="slot-row"><span>{format(slot.startAt)} – {format(slot.endAt)}</span>
           {admin ? <button className="secondary" disabled={busy || !!slot.activeAppointmentId} onClick={() => void run(async () => {
             await api('/doctors/' + doctor.doctorId + '/slots/' + slot.slotId, 'PATCH', { published: !slot.published }); await loadSlots(doctor);
-          })}>{slot.activeAppointmentId ? 'Reserved' : slot.published ? 'Unpublish' : 'Publish'}</button> : <button disabled={busy || !eligible} onClick={() => void run(async () => {
+          })}>{slot.activeAppointmentId ? 'Reserved' : slot.published ? 'Unpublish' : 'Publish'}</button> : <button disabled={busy || !eligible} onClick={() => { if (!window.confirm('Request an appointment with '+doctor.fullName+' on '+format(slot.startAt)+'?')) return; void run(async () => {
             try {
               await api('/appointments','POST',{ doctorId: doctor.doctorId, slotId: slot.slotId, channel: reception ? channel : 'online', ...(reception ? { patientId: selected?.patientId } : {}) });
             } catch (cause) { await loadSlots(doctor); throw cause; }
             await loadSlots(doctor); setNotice('Request submitted. Awaiting administrator approval.');
-          })}>Request appointment</button>}
+          }); }}>Request appointment</button>}
         </div>)}</div>
         {!busy && !slots.items.length && <p>No available slots in this range.</p>}
         {next(slots.nextCursor, c => loadSlots(doctor,c))}
       </section>}
     </>}
     {view === 'appointments' && eligible && <>
+      {!admin && <label>Filter appointments<select value={status} onChange={e=>setStatus(e.target.value)}>{['all','pending','approved','rejected','cancelled','expired'].map(v=><option key={v}>{v}</option>)}</select></label>}
       {admin && <div className="actions"><label>Status<select value={status} onChange={e => setStatus(e.target.value)} disabled={busy}>{['pending','approved','rejected','cancelled','expired'].map(v => <option key={v}>{v}</option>)}</select></label>
         <button className="secondary" disabled={busy} onClick={() => void run(async () => { const result = await api<{count:number}>('/appointments/expire','POST',{}); await loadHistory(); setNotice(result.count + ' expired requests released.'); })}>Process expired holds</button></div>}
       <button className="secondary" disabled={busy} onClick={() => void run(() => loadHistory())}>Refresh appointments</button>
-      {history.items.map(a => <article className="appointment-card" key={a.appointmentId}>
+      {[...history.items].filter(a=>admin||status==='all'||a.status===status).sort((a,b)=>b.startAt.localeCompare(a.startAt)).map(a => <article className="appointment-card" key={a.appointmentId}>
         <div><strong>{a.doctorName}</strong><span className={'appointment-status status-' + a.status}>{a.status}</span></div>
         <p>{format(a.startAt)} · {a.channel}</p>{admin && <p>{a.patientName} · {a.patientId}</p>}
         {a.status === 'pending' && <p>Hold expires: {format(a.pendingExpiresAt)}</p>}
@@ -145,9 +150,10 @@ export function Appointments({ role, api, selected, view, onSessionExpired }: {
     </>}
     {view === 'notifications' && <>
       <button className="secondary" disabled={busy} onClick={() => void run(() => loadNotifications())}>Refresh notifications</button>
-      {[...notifications.items].sort((a,b) => b.startAt.localeCompare(a.startAt)).map(n => <article className="appointment-card" key={n.notificationId}><strong>Appointment {n.status}</strong><p>{n.doctorName} · {format(n.startAt)}</p></article>)}
+      {[...notifications.items].sort((a,b) => (b.createdAt||b.startAt).localeCompare(a.createdAt||a.startAt)).map(n => <article className="appointment-card" key={n.notificationId}><strong>Appointment {n.status}</strong><p>{n.doctorName} · {format(n.startAt)}</p></article>)}
       {!busy && !notifications.items.length && <p>No notifications yet.</p>}
       {next(notifications.nextCursor,loadNotifications)}
     </>}
   </div>;
 }
+

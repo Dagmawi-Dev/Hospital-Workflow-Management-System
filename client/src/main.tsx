@@ -1,5 +1,7 @@
 import { Landing } from './Landing';
 import { Appointments } from './Appointments';
+import { Dashboard, PortalIcon } from './Dashboard';
+import './portal.css';
 import { Avatar, PortraitFields } from './Portrait';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -8,7 +10,7 @@ import './style.css';
 
 type Role = 'patient' | 'reception' | 'admin' | string;
 type PatientSummary = { patientId: string; fullName: string };
-type Patient = PatientSummary & { phone: string; birthDate: string; gender?: string; photo?: string };
+type Patient = PatientSummary & { phone: string; birthDate: string; gender?: string; photo?: string; address?: string; emergencyContact?: string };
 type Audit = { actor: string | null; action: string; target: string | null; timestamp: string; outcome: string };
 type View = 'landing' | 'home' | 'signup' | 'register' | 'profile' | 'edit' | 'doctors' | 'appointments' | 'notifications';
 
@@ -88,6 +90,8 @@ function accountUrl(view: View) {
 function App() {
   const [role, setRole] = useState<Role | null>(null);
   const [view, setView] = useState<View>(publicView);
+  const [doctorSpecialty, setDoctorSpecialty] = useState('');
+  const [profileDirty, setProfileDirty] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
   const [matches, setMatches] = useState<PatientSummary[] | null>(null);
   const [events, setEvents] = useState<Audit[] | null>(null);
@@ -96,6 +100,7 @@ function App() {
   const [error, setError] = useState('');
 
   function clearRecords() {
+    setProfileDirty(false);
     setPatient(null);
     setMatches(null);
     setEvents(null);
@@ -117,6 +122,9 @@ function App() {
   }, [view, role]);
 
   function show(view: View) {
+    if (profileDirty && !window.confirm('Discard unsaved profile changes?')) return;
+    setProfileDirty(false);
+    if (view === 'doctors') setDoctorSpecialty('');
     if (!role && view !== publicView()) history.pushState(null, '', accountUrl(view));
     setView(view);
     setNotice('');
@@ -176,6 +184,8 @@ function App() {
   }
 
   function signOut() {
+    if (profileDirty && !window.confirm('Discard unsaved profile changes and sign out?')) return;
+    setProfileDirty(false);
     void run(async () => {
       await api('/logout', 'POST', {});
       clearRecords();
@@ -221,18 +231,22 @@ function App() {
       </form></>;
   } else if (role === 'patient' && patient && view === 'edit') {
     title = 'Edit profile';
-    content = <form onSubmit={submit(async fields => {
+    content = <form className="patient-edit" onChange={()=>setProfileDirty(true)} onSubmit={submit(async fields => {
       const saved = await api<Patient>('/me/patient', 'PATCH', fields);
       setPatient(saved);
-      setView('home');
+      setProfileDirty(false);
+      setView('profile');
       setNotice('Profile saved.');
     })}>
       <PortraitFields patient={patient} />
       <Field name="phone" label="Phone number" type="tel" value={patient.phone} maxLength={40} autoComplete="tel" />
-      <p>Ask reception to correct your name or date of birth.</p>
+      <Field name="fullName" label="Full name" value={patient.fullName} maxLength={120} autoComplete="name" />
+      <label>Address <input name="address" maxLength={200} defaultValue={patient.address || ''} autoComplete="street-address" /></label>
+      <label>Emergency contact (name and phone) <input name="emergencyContact" maxLength={120} defaultValue={patient.emergencyContact || ''} /></label>
+      <div className="protected-fields"><label>Patient ID<input readOnly value={patient.patientId}/></label><label>Date of birth<input readOnly value={patient.birthDate}/></label><p>Contact reception to correct date of birth. Your patient ID cannot be changed.</p></div>
       <div className="actions">
         <button disabled={busy}>Save changes</button>
-        <button type="button" className="secondary" disabled={busy} onClick={() => show('home')}>Cancel</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => show('profile')}>Cancel</button>
       </div>
     </form>;
   } else if (role === 'reception' && (view === 'register' || (view === 'edit' && patient))) {
@@ -250,12 +264,17 @@ function App() {
       })}>
         <PortraitFields patient={editing ? patient ?? undefined : undefined} />
         <PatientFields patient={editing ? patient ?? undefined : undefined} />
+        <label>Address (optional)<input name="address" maxLength={200} defaultValue={editing?patient?.address:''}/></label>
+        <label>Emergency contact (optional)<input name="emergencyContact" maxLength={120} defaultValue={editing?patient?.emergencyContact:''}/></label>
         <div className="actions"><button disabled={busy}>{editing ? 'Save changes' : 'Save registration'}</button>
           <button type="button" className="secondary" disabled={busy} onClick={() => show(editing ? 'profile' : 'home')}>Cancel</button></div>
       </form></>;
+  } else if (role === 'patient' && view === 'home') {
+    title = 'Dashboard';
+    content = <Dashboard api={api} patient={patient} onNavigate={show} onSpecialty={s=>{setDoctorSpecialty(s); setView('doctors');}} onExpired={()=>{clearRecords();setRole(null);setView('home');setError('Sign in to continue.');}}/>;
   } else if (role && ['doctors','appointments','notifications'].includes(view)) {
     title = view === 'doctors' ? 'Doctor directory' : view === 'appointments' ? 'Appointments' : 'Appointment notifications';
-    content = <Appointments key={view + role + (patient?.patientId ?? '')} role={role} api={api} selected={patient} view={view as 'doctors' | 'appointments' | 'notifications'} onSessionExpired={() => { clearRecords(); setRole(null); setView('home'); setError('Sign in to continue.'); }} />;
+    content = <Appointments key={view + role + (patient?.patientId ?? '')} role={role} api={api} selected={patient} initialSpecialty={doctorSpecialty} view={view as 'doctors' | 'appointments' | 'notifications'} onSessionExpired={() => { clearRecords(); setRole(null); setView('home'); setError('Sign in to continue.'); }} />;
   } else if (role === 'patient' || (role === 'reception' && view === 'profile' && patient)) {
     title = role === 'patient' ? 'Your patient profile' : 'Patient profile';
     content = patient ? <>
@@ -269,6 +288,8 @@ function App() {
         <div><dt>Phone number</dt><dd>{patient.phone}</dd></div>
         <div><dt>Date of birth</dt><dd>{patient.birthDate}</dd></div>
         <div><dt>Gender</dt><dd>{patient.gender || 'Not specified'}</dd></div>
+        <div><dt>Address</dt><dd>{patient.address || 'Not provided'}</dd></div>
+        <div><dt>Emergency contact</dt><dd>{patient.emergencyContact || 'Not provided'}</dd></div>
       </dl>
       {role === 'reception' && <button className="secondary" onClick={() => show('home')}>Back to search</button>}
     </> : <p>{busy ? 'Loading profile…' : 'No patient profile is available.'}</p>;
@@ -323,7 +344,7 @@ function App() {
         </a>
       </div>
       <div className="auth-card">
-        <div className="auth-art"><img src="/tenahub-care.jpg" alt="" /></div>
+        <div className="auth-art"><img src={signup ? "/auth-signup.webp" : "/auth-login.webp"} alt="" /></div>
         <section key={view} aria-labelledby="auth-title">
           <a className="brand-home" href="/">{brand}</a>
           <h1 id="auth-title">{title}</h1>
@@ -343,7 +364,7 @@ function App() {
 
   if (!role) return <Landing brand={brand} onSignIn={() => show('home')} onRegister={() => show('signup')} />;
 
-  return <div className="workspace-layout">
+  return <div className={'workspace-layout' + (role === 'patient' ? ' patient-portal' : '')}>
     <aside className="workspace-sidebar">
       <div className="sidebar-brand">{brand}<span className="workspace-name">{workspace}</span></div>
       <nav className="sidebar-nav" aria-label="Workspace navigation">
@@ -351,19 +372,20 @@ function App() {
           <button className="nav-item" aria-current={['home','profile','edit'].includes(view) ? 'page' : undefined} disabled={busy} onClick={() => show('home')}>Patient directory</button>
           <button className="nav-item" aria-current={view === 'register' ? 'page' : undefined} disabled={busy} onClick={() => show('register')}>New registration</button>
         </>}
-        {role === 'patient' && <button className="nav-item" aria-current={view === 'home' || view === 'edit' ? 'page' : undefined} onClick={() => show('home')}>My profile</button>}
+        {role === 'patient' && <button className="nav-item" aria-current={view === 'home' ? 'page' : undefined} onClick={() => show('home')}><PortalIcon name="home"/> <span>Home</span></button>}
         {role === 'admin' && <button className="nav-item" aria-current={view === 'home' ? 'page' : undefined} onClick={() => show('home')}>Audit history</button>}
         {['patient','reception','admin'].includes(role) && <>
-          <button className="nav-item" aria-current={view === 'doctors' ? 'page' : undefined} onClick={() => show('doctors')}>Doctors</button>
-          <button className="nav-item" aria-current={view === 'appointments' ? 'page' : undefined} onClick={() => show('appointments')}>Appointments</button>
-          {role === 'patient' && <button className="nav-item" aria-current={view === 'notifications' ? 'page' : undefined} onClick={() => show('notifications')}>Notifications</button>}
+          <button className="nav-item" aria-current={view === 'doctors' ? 'page' : undefined} onClick={() => show('doctors')}>{role === 'patient' && <PortalIcon name="doctors"/>}<span>Doctors</span></button>
+          <button className="nav-item" aria-current={view === 'appointments' ? 'page' : undefined} onClick={() => show('appointments')}>{role === 'patient' && <PortalIcon name="appointments"/>}<span>Appointments</span></button>
+          {role === 'patient' && <button className="nav-item" aria-current={view === 'notifications' ? 'page' : undefined} onClick={() => show('notifications')}>{role === 'patient' && <PortalIcon name="notifications"/>}<span>Notifications</span></button>}
         </>}
+        {role === 'patient' && <button className="nav-item" aria-current={['profile','edit'].includes(view) ? 'page' : undefined} onClick={() => show('profile')}><PortalIcon name="profile"/><span>My profile</span></button>}
       </nav>
       <button className="secondary sign-out" onClick={signOut} disabled={busy}>Sign out</button>
     </aside>
     <main className="workspace-main">
       <h1>{title}</h1>
-      <section className="content-panel" aria-label={title}>
+      <section className={'content-panel' + (role==='patient' && view==='home' ? ' dashboard-panel' : '')} aria-label={title}>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="notice" role="status">{notice}</p>}
         {content}
@@ -373,3 +395,4 @@ function App() {
 }
 
 createRoot(document.getElementById('root')!).render(<App />);
+

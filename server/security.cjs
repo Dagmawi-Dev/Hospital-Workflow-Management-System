@@ -33,6 +33,9 @@ function patientFields(body, today = new Date().toISOString().slice(0, 10)) {
     throw new HttpError(400, 'Enter a valid date of birth.');
   }
   const fields = { fullName, phone, birthDate };
+  for (const [key, max] of [['address', 200], ['emergencyContact', 120]]) {
+    if (key in body) fields[key] = body[key] === '' ? '' : requiredText(body[key], key === 'address' ? 'address' : 'emergency contact', max);
+  }
   if (body.gender !== undefined) {
     if (!['', 'Female', 'Male', 'Other'].includes(body.gender)) throw new HttpError(400, 'Choose a listed gender.');
     fields.gender = body.gender;
@@ -91,7 +94,7 @@ function instant(value, label = 'date and time') {
 }
 
 function doctorFields(body, partial = false) {
-  only(body, ['fullName', 'specialty', 'accountId', 'experience', 'fees']);
+  only(body, ['fullName', 'specialty', 'accountId', 'experience', 'fees', 'description']);
   const fields = {};
   for (const [key, max] of [['fullName', 120], ['specialty', 80]]) {
     if (!partial || key in body) fields[key] = requiredText(body[key], key, max).replace(/\s+/gu, ' ');
@@ -103,6 +106,7 @@ function doctorFields(body, partial = false) {
       fields[key] = body[key];
     }
   }
+  if ('description' in body) fields.description = body.description === '' ? '' : requiredText(body.description, 'description', 280);
   if ('accountId' in body) fields.accountId = body.accountId === null ? null : requiredText(body.accountId, 'account ID', 64);
   if (!Object.keys(fields).length) throw new HttpError(400, 'No changes supplied.');
   return fields;
@@ -157,3 +161,4 @@ module.exports = {
   verifyPassword,
   digest,
 };
+
