@@ -1,0 +1,44 @@
+name: HWMS integration verification
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  node22-mongodb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Report dependency audit (release review required)
+        run: |
+          npm audit --json > /tmp/hwms-audit.json || true
+          node -e 'const r=require("/tmp/hwms-audit.json"); console.log(JSON.stringify({summary:r.metadata?.vulnerabilities,error:r.error,vulnerabilities:Object.entries(r.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,via:v.via,fixAvailable:v.fixAvailable}))},null,2))'
+      - name: Start isolated MongoDB replica set
+        run: |
+          docker run -d --name hwms-ci-db -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 60); do
+            if docker exec hwms-ci-db mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' | grep -q '^1$'; then break; fi
+            sleep 2
+          done
+          docker exec hwms-ci-db mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for i in $(seq 1 60); do
+            if docker exec hwms-ci-db mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q '^true$'; then exit 0; fi
+            sleep 2
+          done
+          echo "Replica set did not become primary" >&2
+          exit 1
+      - name: Regression, transaction rollback and concurrency tests
+        env:
+          HWMS_TEST_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+        run: npm test
+      - run: npm run build
+      - name: Stop isolated database
+        if: always()
+        run: docker rm -f hwms-ci-db || true
