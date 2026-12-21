@@ -11,6 +11,7 @@ type Notification = { notificationId: string; doctorName: string; startAt: strin
 type Page<T> = { items: T[]; nextCursor: string | null };
 type Selected = { patientId: string; fullName: string };
 const format = (date: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Addis_Ababa', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
+const formatExact = (date: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Addis_Ababa', dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(date));
 const human = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 const empty = <T,>(): Page<T> => ({ items: [], nextCursor: null });
 
@@ -158,7 +159,7 @@ export function Appointments({ role, api, selected, view, initialSpecialty = '',
     </>}
     {view === 'notifications' && <>
       <button className="secondary" disabled={busy} onClick={() => void run(() => loadNotifications())}>Refresh notifications</button>
-      {[...notifications.items].sort((a,b) => (b.createdAt||b.startAt).localeCompare(a.createdAt||a.startAt)).map(n => <article className="appointment-card" key={n.notificationId}><strong>Appointment {n.status}</strong><p>{n.doctorName} · {format(n.startAt)}</p></article>)}
+      {[...notifications.items].sort((a,b) => (b.createdAt||b.startAt).localeCompare(a.createdAt||a.startAt)).map(n => <article className="appointment-card" key={n.notificationId}><div><strong>Appointment {n.status}</strong>{n.createdAt && <small>{formatExact(n.createdAt)}</small>}</div><p>{n.doctorName} · {format(n.startAt)}</p></article>)}
       {!busy && !notifications.items.length && <p>No notifications yet.</p>}
       {next(notifications.nextCursor,loadNotifications)}
     </>}
