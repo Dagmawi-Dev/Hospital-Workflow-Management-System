@@ -1,4 +1,5 @@
 import { Landing } from './Landing';
+import type { PortalEntry } from './Landing';
 import { Appointments } from './Appointments';
 import { Dashboard, PortalIcon } from './Dashboard';
 import './portal.css';
@@ -96,6 +97,7 @@ function App() {
   useEffect(()=>{if(!menuOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape'){setMenuOpen(false);document.getElementById('workspace-menu-toggle')?.focus();}};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[menuOpen]);
   const [role, setRole] = useState<Role | null>(null);
   const [view, setView] = useState<View>(publicView);
+  const [entry, setEntry] = useState<PortalEntry | undefined>();
   const [doctorSpecialty, setDoctorSpecialty] = useState('');
   const [profileDirty, setProfileDirty] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
@@ -116,6 +118,7 @@ function App() {
     if (role) return;
     function restore() {
       setView(publicView());
+      setEntry(undefined);
       setError('');
       setNotice('');
     }
@@ -203,7 +206,7 @@ function App() {
     });
   }
 
-  let title = 'Welcome back';
+  let title = entry === 'patient' ? 'Patient sign in' : entry === 'reception' ? 'Reception sign in' : entry === 'admin' ? 'Admin sign in' : 'Welcome back';
   let content: ReactNode;
 
   if (!role && view === 'signup') {
@@ -225,7 +228,7 @@ function App() {
         <button disabled={busy}>Create account</button>
       </form></>;
   } else if (!role) {
-    content = <><p>Sign in to your patient or staff account.</p>
+    content = <><p>Sign in with your account credentials. Your account determines which portal you can access.</p>
       <form onSubmit={submit(async fields => {
         const session = await api<{ role: Role }>('/session', 'POST', fields);
         clearRecords();
@@ -344,8 +347,8 @@ function App() {
           {notice && <Feedback message={notice}/>}
           {content}
           <div className="auth-switch">
-            {signup ? 'Already have an account?' : 'New to TenaHub?'}{' '}
-            <button type="button" disabled={busy} onClick={() => show(signup ? 'home' : 'signup')}>
+            {signup ? 'Already have an account?' : 'New patient?'}{' '}
+            <button type="button" disabled={busy} onClick={() => {setEntry('patient');void show(signup ? 'home' : 'signup');}}>
               {signup ? 'Sign in' : 'Create patient account'}
             </button>
           </div>
@@ -354,7 +357,7 @@ function App() {
     </main>;
   }
 
-  if (!role) return <Landing brand={brand} onSignIn={() => show('home')} onRegister={() => show('signup')} />;
+  if (!role) return <Landing brand={brand} onSignIn={portal => {setEntry(portal);void show('home');}} onRegister={() => {setEntry('patient');void show('signup');}} />;
 
   return <div className={'workspace-layout' + (role === 'patient' ? ' patient-portal' : ' staff-portal')}>
     <aside className={'workspace-sidebar'+(menuOpen?' menu-open':'')}>
@@ -378,7 +381,7 @@ function App() {
       <button className="secondary sign-out" onClick={()=>{setMenuOpen(false);void signOut()}} disabled={busy}>Sign out</button>
     </aside>
     <main className="workspace-main">
-      <h1>{title}</h1>
+      <div className="workspace-page-heading"><h1>{title}</h1><span>{workspace}</span></div>
       <section className={'content-panel' + (role==='patient' && view==='home' ? ' dashboard-panel' : '')} aria-label={title}>
         {error && <Feedback message={error} error/>}
         {notice && <Feedback message={notice}/>}
